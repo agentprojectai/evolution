@@ -21,6 +21,8 @@ from __future__ import annotations
 import random
 from typing import Dict, List, Optional, Tuple
 
+from .machine import TRANSFORM_OPS, default_fuel, execute_machine
+
 # Tool operations are environment physics (like Python builtins), NOT a
 # blueprint or a learned program. A program = a learned sequence of these.
 OPS = [
@@ -107,9 +109,15 @@ def _best_token(counter: Dict):
     return sorted(winners, key=lambda t: repr(t))[0]
 
 
+def _is_int_val(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
 class Brain:
     def __init__(self, blueprint: Dict, seed: int = 0):
         self.blueprint = dict(blueprint)
+        self.blueprint.setdefault("machine_registers", 4)
+        self.blueprint.setdefault("machine_memory", 16)
         self.rng = random.Random(seed)
         self.pattern_exact: Dict[Tuple, Dict] = {}
         self.pattern_delta: Dict[Tuple, Dict] = {}
@@ -119,6 +127,8 @@ class Brain:
         # Python/C++ knowledge taught ONLY at freeze time (see
         # language_curriculum.py). Always empty during sandbox evolution.
         self.learned_languages: Dict[str, Dict[str, str]] = {}
+        self.machine_programs: Dict[str, List[List]] = {}
+        self.machine_memory: List = []
         self.activations = 0          # lifetime compute spent (energy proxy)
         self.season_activations = 0
         self.expert_wins = {"delta": 0, "exact": 0, "guess": 0}
@@ -129,7 +139,8 @@ class Brain:
         return (BASE_NEURONS + len(self.pattern_exact) + len(self.pattern_delta)
                 + len(self.meaning_to_signal)
                 + sum(len(p) for p in self.procedures.values())
-                + sum(len(e) for e in self.learned_languages.values()))
+                + sum(len(e) for e in self.learned_languages.values())
+                + sum(len(pr) for pr in self.machine_programs.values()))
 
     def _can_grow(self) -> bool:
         p = 0.2 + 0.8 * float(self.blueprint.get("plasticity", 0.5))
@@ -487,6 +498,203 @@ class Brain:
         self.season_activations += steps
         return v, steps, ok
 
+    # --------------------------------------------------- inner computer
+    def _machine_dims(self):
+        return (int(self.blueprint.get("machine_registers", 4)),
+                int(self.blueprint.get("machine_memory", 16)))
+
+    def run_machine(self, program, x, fuel=None) -> Dict:
+        """Run a program on this agent's inner computer. Returns the real
+        feedback dict (output, or a fault burn). Steps are billed as
+        activations; the final memory snapshot is kept as its workspace."""
+        regs, mem = self._machine_dims()
+        if fuel is None:
+            fuel = default_fuel(self.blueprint)
+        result = execute_machine(program, x, registers=regs,
+                                 memory_cells=mem, fuel=fuel)
+        self.activations += result["steps"]
+        self.season_activations += result["steps"]
+        self.machine_memory = list(result["memory"])
+        return result
+
+    def _score_machine(self, program, examples) -> float:
+        total = 0.0
+        for x, expected in examples:
+            r = self.run_machine(program, x)
+            if r["status"] != "ok":
+                total -= 0.5  # burned: the machine itself rejected this
+                continue
+            got = r["output"]
+            if got == expected:
+                total += 1.0
+            elif _is_int_val(got) and _is_int_val(expected):
+                total += 0.5 * max(0.0, 1.0 - abs(got - expected) / (abs(expected) + 2.0))
+            elif isinstance(got, list) and isinstance(expected, list) and expected:
+                hit = sum(1 for a, b in zip(got, expected) if a == b)
+                total += 0.5 * hit / max(len(got), len(expected), 1)
+            elif isinstance(got, str) and isinstance(expected, str) and expected:
+                hit = sum(1 for a, b in zip(got, expected) if a == b)
+                total += 0.5 * hit / max(len(got), len(expected), 1)
+        return total / max(1, len(examples))
+
+    def _max_machine_instr(self) -> int:
+        return min(20, 4 + int(self.blueprint.get("procedure_steps", 4)) * 2)
+
+    def _store_machine_program(self, name: str, program) -> bool:
+        prog = [list(i) for i in program]
+        if not prog or len(prog) > max(20, self._max_machine_instr()):
+            return False
+        if self.machine_programs.get(name) == prog:
+            return False
+        if name not in self.machine_programs:
+            if not self._can_grow() or not self._ensure_room(len(prog)):
+                return False
+            cap = int(self.blueprint["procedure_capacity"])
+            while len(self.machine_programs) >= cap and self.machine_programs:
+                self.machine_programs.pop(next(iter(self.machine_programs)))
+        self.machine_programs[name] = prog
+        return True
+
+    def learn_machine_from_demo(self, name: str, program, examples=None) -> bool:
+        """Copy a peer's/culture's machine program — kept only if the
+        machine runs it fault-free and correct on the examples."""
+        if examples is not None and self._score_machine(program, examples) < 1.0:
+            return False
+        return self._store_machine_program(name, program)
+
+    def _rand_machine_instr(self, rng, max_instr: int):
+        nreg, _mem = self._machine_dims()
+        regs = [f"R{i}" for i in range(max(1, nreg))]
+        dst = rng.choice(regs)
+        src = rng.choice(regs + ["IN"])
+        roll = rng.random()
+        if roll < 0.10:
+            return ["const", dst, rng.choice([0, 1, 2, -1, 10])]
+        if roll < 0.18:
+            return ["copy", dst, src]
+        if roll < 0.24:
+            return ["load_in", dst]
+        if roll < 0.30:
+            return [rng.choice(["add", "sub", "mul", "div", "mod"]), dst, src]
+        if roll < 0.36:
+            return [rng.choice(["inc", "dec"]), dst]
+        if roll < 0.40:
+            return ["len", dst, src]
+        if roll < 0.78:
+            return [rng.choice(TRANSFORM_OPS), dst, src]
+        if roll < 0.84:
+            return ["get", dst, src, rng.choice(regs)]
+        if roll < 0.88:
+            return ["append", dst, src]
+        if roll < 0.93:
+            return [rng.choice(["jump_if_pos", "jump_if_neg", "jump_if_zero"]),
+                    src, rng.randrange(0, max_instr + 1)]
+        if roll < 0.96:
+            return ["jump", rng.randrange(0, max_instr + 1)]
+        if roll < 0.98:
+            return ["select_pos", dst, src, rng.choice(regs), rng.choice(regs)]
+        return ["emit", src]
+
+    def _rand_machine_program(self, rng, max_instr: int):
+        nreg, _mem = self._machine_dims()
+        regs = [f"R{i}" for i in range(max(1, nreg))]
+        length = rng.randint(2, max_instr)
+        prog = [self._rand_machine_instr(rng, max_instr) for _ in range(length)]
+        if rng.random() < 0.85:
+            prog[0] = ["load_in", regs[0]]
+        prog[-1] = ["store_out", rng.choice(regs)]
+        return prog
+
+    def _mutate_machine_program(self, prog, rng, max_instr: int):
+        out = [list(i) for i in prog]
+        r = rng.random()
+        if r < 0.4 and out:
+            out[rng.randrange(len(out))] = self._rand_machine_instr(rng, max_instr)
+        elif r < 0.65 and len(out) < max_instr:
+            out.insert(rng.randrange(len(out) + 1),
+                       self._rand_machine_instr(rng, max_instr))
+        elif r < 0.85 and len(out) > 1:
+            out.pop(rng.randrange(len(out)))
+        elif len(out) >= 2:
+            i, j = rng.sample(range(len(out)), 2)
+            out[i], out[j] = out[j], out[i]
+        return out
+
+    def learn_machine_program(self, name: str, examples, seed_program=None) -> bool:
+        """Learn to program its inner computer by trial: candidate programs
+        are RUN FOR REAL on the examples; faults score below zero (burns),
+        correct outputs score up. Only a fault-free, all-correct program
+        is kept as memory. Budgets come from the blueprint."""
+        if name in self.machine_programs and \
+                self._score_machine(self.machine_programs[name], examples) >= 1.0:
+            return True
+        max_instr = self._max_machine_instr()
+        nreg, _mem = self._machine_dims()
+        explore = float(self.blueprint.get("explore", 0.3))
+        pop_n = min(64, int(10 + 54 * explore))
+        gens = int(8 + 10 * explore)
+        rng = self.rng
+        R = [f"R{i}" for i in range(max(1, nreg))]
+        r0 = R[0]; r1 = R[1] if len(R) > 1 else R[0]; r2 = R[2] if len(R) > 2 else R[0]
+        pop = []
+        if seed_program:  # bug-fix start: broken program + neighbours
+            seed = [list(i) for i in seed_program][:max_instr]
+            pop.append(seed)
+            for _ in range(14):
+                pop.append(self._mutate_machine_program(seed, rng, max_instr))
+        for op in TRANSFORM_OPS:  # single-transform templates
+            pop.append([["load_in", r0], [op, r1, r0], ["store_out", r1]])
+        first_ops = ["filter_pos", "filter_even", "map_sq", "map_abs",
+                     "map_double", "map_add1", "reverse", "split_words",
+                     "upper_of", "lower_of", "values_of", "keys_of"]
+        second_ops = ["sum_all", "len_of", "max_of", "min_of", "count_pos",
+                      "count_even", "first_of", "last_of", "upper_of",
+                      "lower_of", "join_words", "word_count", "count_vowels",
+                      "map_len", "map_first", "values_sum"]
+        for o1 in first_ops:  # two-transform templates
+            for o2 in second_ops:
+                pop.append([["load_in", r0], [o1, r1, r0], [o2, r2, r1],
+                            ["store_out", r2]])
+        for arith in ("mul", "add", "sub"):  # arithmetic templates
+            pop.append([["load_in", r0], [arith, r0, ["const", 2]], ["store_out", r0]])
+        while len(pop) < pop_n:
+            pop.append(self._rand_machine_program(rng, max_instr))
+        pop = pop[:max(pop_n, 220)]
+        best, best_score = None, -1e9
+        for _g in range(gens):
+            scored = []
+            for prog in pop:
+                sc = self._score_machine(prog, examples)
+                scored.append((sc, prog))
+                if sc > best_score:
+                    best_score, best = sc, prog
+            if best_score >= 1.0:
+                break
+            scored.sort(key=lambda t: -t[0])
+            elites = [p for _s, p in scored[:max(2, pop_n // 6)]]
+            pop = list(elites)
+            while len(pop) < pop_n:
+                parent = list(rng.choice(scored[:max(3, pop_n // 2)])[1])
+                pop.append(self._mutate_machine_program(parent, rng, max_instr))
+        if best is not None and best_score >= 1.0:
+            return self._store_machine_program(name, best)
+        return False
+
+    def repair_machine_program(self, name: str, broken_program, examples) -> bool:
+        """Fix a broken machine program: start from it, let real fault
+        feedback guide the repair, keep only fault-free correct results."""
+        if name in self.machine_programs and \
+                self._score_machine(self.machine_programs[name], examples) >= 1.0:
+            return True
+        return self.learn_machine_program(name, examples, seed_program=broken_program)
+
+    def execute_machine_program(self, name: str, x, fuel=None) -> Dict:
+        prog = self.machine_programs.get(name)
+        if not prog:
+            return {"output": None, "status": "fault", "fault": "NO_PROGRAM",
+                    "pc": 0, "steps": 0, "trace": [], "registers": {}, "memory": []}
+        return self.run_machine(prog, x, fuel=fuel)
+
     # ------------------------------------------------------------ freeze
     def freeze(self) -> Dict:
         """Export blueprint + learned memories as one phone-ready JSON."""
@@ -500,6 +708,8 @@ class Brain:
             "lexicon": [[m, list(s)] for m, s in self.meaning_to_signal.items()],
             "procedures": {k: list(v) for k, v in self.procedures.items()},
             "learned_languages": {k: dict(v) for k, v in self.learned_languages.items()},
+            "machine_programs": {k: [list(i) for i in v] for k, v in self.machine_programs.items()},
+            "machine_memory": list(self.machine_memory),
             "stats": {"neurons": self.neurons,
                       "activations": self.activations},
         }
@@ -517,4 +727,6 @@ class Brain:
             b.signal_to_meaning[sig] = meaning
         b.procedures = {k: list(v) for k, v in frozen.get("procedures", {}).items()}
         b.learned_languages = {k: dict(v) for k, v in (frozen.get("learned_languages") or {}).items()}
+        b.machine_programs = {k: [list(i) for i in v] for k, v in (frozen.get("machine_programs") or {}).items()}
+        b.machine_memory = list(frozen.get("machine_memory") or [])
         return b

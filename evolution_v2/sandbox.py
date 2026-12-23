@@ -24,7 +24,7 @@ import copy
 import random
 from typing import Dict, List, Optional
 
-from .blueprint import cost_factor, crossover, initial_blueprint, mutate
+from .blueprint import cost_factor, crossover, initial_blueprint, mutate, with_defaults
 from .brain import Brain
 
 MEANINGS = ["food", "danger", "water", "shelter", "tool", "friend"]
@@ -92,6 +92,33 @@ BROKEN_PROCEDURES = {
 }
 
 
+# Jobs for the agents' inner computer: write a machine program, the
+# machine runs it for real, faults burn energy (see machine.py).
+MACHINE_TASKS = {
+    "machine_double": {"ref": lambda x: 2 * x, "examples": [3, -4, 0, 7],
+                       "tests": [11, -100, 42]},
+    "machine_sum": {"ref": lambda xs: sum(xs), "examples": _EXAMPLE_INPUTS[:4],
+                    "tests": _EXAMPLE_INPUTS[4:]},
+    "machine_positive_sum": {"ref": lambda xs: sum(x for x in xs if x > 0),
+                             "examples": _EXAMPLE_INPUTS[:4],
+                             "tests": _EXAMPLE_INPUTS[4:]},
+    "machine_word_count": {"ref": lambda s: len(str(s).split()),
+                           "examples": ["hello world", "one", ""],
+                           "tests": ["fresh unseen words here", "solo"]},
+    "machine_shout": {"ref": lambda s: str(s).upper(),
+                      "examples": ["hi there", "Go"],
+                      "tests": ["brand new", "quiet"]},
+    "machine_total": {"ref": lambda d: sum(dict(d).values()),
+                      "examples": [{"a": 1, "b": 2}, {"x": 5}, {}],
+                      "tests": [{"new": 10, "job": 7}]},
+}
+
+
+def get_machine_task(name):
+    spec = MACHINE_TASKS[name]
+    return spec["ref"], spec["examples"], spec["tests"]
+
+
 def get_task(name):
     """(reference, example_inputs, held-out test_inputs) for any task bank."""
     if name in PROCEDURE_TASKS:
@@ -138,7 +165,17 @@ def merge_cultures(cultures: List[Dict]) -> Dict:
                 pro[name] = {"ops": list(e["ops"]), "support": sup}
             else:
                 cur["support"] += sup
-    return {"lexicon": lex, "procedures": pro}
+    mpro: Dict[str, Dict] = {}
+    for c in cultures:
+        for name, e in (c.get("machine_procedures") or {}).items():
+            cur = mpro.get(name)
+            sup = int(e.get("support", 1))
+            if cur is None or sup > cur["support"]:
+                mpro[name] = {"program": [list(i) for i in e.get("program", [])],
+                              "support": sup}
+            else:
+                cur["support"] += sup
+    return {"lexicon": lex, "procedures": pro, "machine_procedures": mpro}
 
 
 DEFAULT_CONFIG = {
@@ -155,7 +192,8 @@ class WorldV2:
         self.rng = random.Random(seed)
         self.generation = generation
         self.next_id = next_id
-        self.culture = culture or {"lexicon": {}, "procedures": {}}
+        self.culture = culture or {"lexicon": {}, "procedures": {}, "machine_procedures": {}}
+        self.culture.setdefault("machine_procedures", {})
         self.history = history or []
         if agents is None:
             self.agents = [self._new_agent(initial_blueprint(self.rng))
@@ -170,7 +208,7 @@ class WorldV2:
         aid = self.next_id
         self.next_id += 1
         return {"id": aid, "lineage": lineage or aid, "parent_id": parent_id,
-                "blueprint": dict(blueprint),
+                "blueprint": with_defaults(blueprint),
                 "brain": Brain(blueprint, seed=self.rng.randrange(1 << 30)),
                 "energy": float(energy), "age": 0, "last_fitness": 0.0,
                 "wins": 0}
@@ -191,6 +229,11 @@ class WorldV2:
             e = self.culture["procedures"].setdefault(
                 name, {"ops": list(ops), "support": 0})
             if list(ops) == e["ops"]:
+                e["support"] += 1
+        for name, prog in brain.machine_programs.items():
+            e = self.culture["machine_procedures"].setdefault(
+                name, {"program": [list(i) for i in prog], "support": 0})
+            if [list(i) for i in prog] == e["program"]:
                 e["support"] += 1
 
     def _learn_from_culture(self, agent: Dict, max_words: int = 2,
@@ -215,6 +258,13 @@ class WorldV2:
             if (name in PROCEDURE_TASKS or name in HARD_TASKS) and self.rng.random() < float(bp["social"]):
                 if brain.learn_procedure_from_demo(name, e["ops"], task_examples(name)):
                     gotp += 1
+        mpro = list(self.culture["machine_procedures"].items())
+        self.rng.shuffle(mpro)
+        for name, e in mpro[:1]:
+            if name in MACHINE_TASKS and self.rng.random() < float(bp["social"]):
+                _ref, ex_ins, _tp = get_machine_task(name)
+                mex = [(copy.deepcopy(x), _ref(copy.deepcopy(x))) for x in ex_ins]
+                brain.learn_machine_from_demo(name, e["program"], mex)
 
     # -------------------------------------------------------------- season
     def run_season(self) -> Dict:
@@ -327,6 +377,47 @@ class WorldV2:
                 else:
                     self._charge(a, max(0, brain.activations - before))
 
+        # 4b) machine episodes: program the inner computer, real feedback.
+        # A fault on a REAL job burns energy — a reflex cost, not a lesson:
+        # the machine rejected the program and the agent pays for it.
+        machine_faults = 0
+        machine_wins = 0
+        for a in alive:
+            if a["energy"] < 40 or rng.random() > 0.25:
+                continue
+            brain: Brain = a["brain"]
+            cf = cost_factor(a["blueprint"])
+            name = rng.choice(sorted(MACHINE_TASKS))
+            ref, ex_ins, test_pool = get_machine_task(name)
+            examples = [(copy.deepcopy(x), ref(copy.deepcopy(x))) for x in ex_ins]
+            test_x = copy.deepcopy(rng.choice(test_pool))
+            expected = ref(copy.deepcopy(test_x))
+            if name not in brain.machine_programs and rng.random() < float(a["blueprint"]["social"]):
+                e = self.culture["machine_procedures"].get(name)
+                if e:
+                    brain.learn_machine_from_demo(name, e["program"], examples)
+            if name in brain.machine_programs:
+                r = brain.execute_machine_program(name, test_x)
+                self._charge(a, r["steps"])
+                if r["status"] != "ok":
+                    a["energy"] -= 4.0 * cf  # burn: fault on a real job
+                    machine_faults += 1
+                elif r["output"] == expected:
+                    a["energy"] += 14.0; a["wins"] += 1; wins += 1; machine_wins += 1
+            else:
+                before = brain.activations
+                if brain.learn_machine_program(name, examples):
+                    self._charge(a, max(0, brain.activations - before) * 0.1)
+                    r = brain.execute_machine_program(name, test_x)
+                    self._charge(a, r["steps"])
+                    if r["status"] != "ok":
+                        a["energy"] -= 4.0 * cf
+                        machine_faults += 1
+                    elif r["output"] == expected:
+                        a["energy"] += 14.0; a["wins"] += 1; wins += 1; machine_wins += 1
+                else:
+                    self._charge(a, max(0, brain.activations - before) * 0.1)
+
         # contributions to shared culture (after learning, before upkeep)
         for a in alive:
             self._contribute(a)
@@ -344,7 +435,7 @@ class WorldV2:
         # 6) selection + breeding of BLUEPRINTS (children are fresh brains)
         self._select_and_breed()
         self.generation += 1
-        row = self._stats_row(wins)
+        row = self._stats_row(wins, machine_faults, machine_wins)
         self.history.append(row)
         return row
 
@@ -399,7 +490,7 @@ class WorldV2:
                 still.append(a)
         self.agents = still + children
 
-    def _stats_row(self, wins: int) -> Dict:
+    def _stats_row(self, wins: int, machine_faults: int = 0, machine_wins: int = 0) -> Dict:
         ag = self.agents or []
         if not ag:
             return {"gen": self.generation, "pop": 0, "wins": wins}
@@ -413,6 +504,8 @@ class WorldV2:
             "avg_generalizer": avg(lambda a: a["blueprint"]["numeric_generalizer"]),
             "culture_words": len(self.culture["lexicon"]),
             "culture_procedures": len(self.culture["procedures"]),
+            "culture_machine_programs": len(self.culture.get("machine_procedures", {})),
+            "machine_faults": int(machine_faults), "machine_wins": int(machine_wins),
             "avg_energy": round(sum(a["energy"] for a in ag) / len(ag), 2),
         }
 
@@ -444,6 +537,7 @@ class WorldV2:
         w.generation = int(state.get("generation", 0))
         w.next_id = int(state.get("next_id", 1))
         w.culture = copy.deepcopy(state.get("culture") or {"lexicon": {}, "procedures": {}})
+        w.culture.setdefault("machine_procedures", {})
         w.history = copy.deepcopy(state.get("history") or [])
         raw = agents if agents is not None else state.get("agents", [])
         w.agents = []
@@ -451,7 +545,7 @@ class WorldV2:
             brain = Brain.thaw(r["brain"], seed=w.rng.randrange(1 << 30))
             w.agents.append({"id": r["id"], "lineage": r.get("lineage", r["id"]),
                              "parent_id": r.get("parent_id"),
-                             "blueprint": dict(r["blueprint"]), "brain": brain,
+                             "blueprint": with_defaults(r["blueprint"]), "brain": brain,
                              "energy": float(r.get("energy", 80.0)),
                              "age": int(r.get("age", 0)),
                              "last_fitness": float(r.get("last_fitness", 0.0)),
@@ -462,7 +556,8 @@ class WorldV2:
     def best_agent(self) -> Optional[Dict]:
         if not self.agents:
             return None
-        return max(self.agents, key=lambda a: (len(a["brain"].procedures),
+        return max(self.agents, key=lambda a: (len(a["brain"].procedures)
+                                               + len(a["brain"].machine_programs),
                                                len(a["brain"].meaning_to_signal),
                                                a["brain"].neurons, a["energy"]))
 

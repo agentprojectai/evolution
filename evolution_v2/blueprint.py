@@ -20,6 +20,8 @@ INT_FIELDS = {
     "vocab_capacity": (8, 256, 12, 48),      # learned words it can hold
     "procedure_capacity": (2, 64, 4, 16),    # learned programs it can hold
     "procedure_steps": (1, 8, 2, 4),         # max operations per program
+    "machine_registers": (2, 8, 2, 4),       # registers in its inner computer
+    "machine_memory": (4, 64, 8, 24),        # memory cells in its inner computer
 }
 # float fields in [0,1]
 FLOAT_FIELDS = [
@@ -30,6 +32,17 @@ FLOAT_FIELDS = [
     "explore",              # trial-and-error budget in lifetime practice
     "metabolism",           # efficiency: divides every energy bill
 ]
+
+
+def with_defaults(bp: Dict) -> Dict:
+    """Fill any missing fields (older saves) with founder-midpoint values.
+    Loading stays additive: existing blueprints are never rewritten."""
+    out = dict(bp)
+    for name, (_lo, _hi, flo, fhi) in INT_FIELDS.items():
+        out.setdefault(name, (flo + fhi) // 2)
+    for name in FLOAT_FIELDS:
+        out.setdefault(name, 0.3)
+    return out
 
 
 def clamp(v, lo, hi):
@@ -73,7 +86,7 @@ def cost_factor(bp: Dict) -> float:
 def mutate(bp: Dict, rng: random.Random, scale: float = 0.12) -> Dict:
     """One inheritance step on the BLUEPRINT only. Learned memories are
     never mutated here — they are not in the blueprint."""
-    out = dict(bp)
+    out = with_defaults(bp)
     for name, (lo, hi, _f1, _f2) in INT_FIELDS.items():
         if rng.random() < 0.35:
             step = max(1, round(rng.gauss(0, (hi - lo) * 0.06)))
@@ -87,6 +100,7 @@ def mutate(bp: Dict, rng: random.Random, scale: float = 0.12) -> Dict:
 
 
 def crossover(a: Dict, b: Dict, rng: random.Random) -> Dict:
+    a, b = with_defaults(a), with_defaults(b)
     out = {}
     for name in list(INT_FIELDS) + FLOAT_FIELDS:
         out[name] = a[name] if rng.random() < 0.5 else b[name]
