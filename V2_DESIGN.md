@@ -145,10 +145,13 @@ If a gate fails, fix that layer's representation — do not add new layers.
   standalone `phone.py`). This is stored as *learned knowledge*
   (`learned_languages` in the frozen JSON); the blueprint is verified
   unchanged, and sandbox agents always have it empty (gate-tested).
-- **ARM:** the phone chipset is ARM, so v2 evolves on ARM: both workflows
-  run on `ubuntu-24.04-arm`. The runtime is pure-stdlib Python and the
-  emitted C++ is portable C++17 — no x86 assumptions anywhere; activation/
-  step counts are the architecture-independent budget currency.
+- **ARM:** the phone chipset is ARM, so v2 code executes as ARM64: both
+  workflows run their workloads with `--platform linux/arm64` (native ARM
+  runner labels were rejected at startup for this repo, run 51333848996,
+  so standard hosts execute the arm64 image — the same instruction set).
+  The runtime is pure-stdlib Python and emitted C++ is portable C++17, so
+  the identical code runs natively on a real ARM phone; activation/step
+  counts are the architecture-independent budget currency.
 - **Restarter:** free runners reset themselves; evolution must not depend
   on anyone watching. `evolution-v2-restarter.yml` runs every 5 minutes,
   and if no v2 run is active and the last finished >5 minutes ago, it

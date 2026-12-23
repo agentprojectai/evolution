@@ -391,7 +391,7 @@ class PhoneBrain:
             "learned_neurons": int(self.model.get("stats", {}).get("neurons", 0)),
             "words_known": len(self.meaning_to_signal),
             "procedures_known": sorted(self.procedures),
-            "target": "arm64 (pure Python / portable C++17; ARM runners)",
+            "target": "arm64 (pure Python / portable C++17; ARM64 execution, native on ARM phones)",
             "python_procedures": sorted(n for n, e in self.learned_languages.items() if e.get("python")),
             "cpp_procedures": sorted(n for n, e in self.learned_languages.items() if e.get("cpp")),
         }

@@ -5,10 +5,10 @@ name: "Evolution v2 restarter — watchdog"
 # workflow: if a run is active, or one finished <5 minutes ago, it does
 # nothing. Otherwise evolution has stopped, so it RESUMES from the last
 # committed state (v2_world/state.json — it starts wherever it stopped),
-# runs one silent block on an ARM runner, publishes docs/v2_data.json,
+# runs one silent block under ARM64 execution, publishes docs/v2_data.json,
 # and commits. Autostart latency after a stop: ~5-10 minutes.
 # The hourly 20-VM workflow (evolution-v2.yml) remains the bulk compute;
-# this watchdog on 1 ARM VM guarantees continuity between/after its runs.
+# this watchdog on 1 VM (ARM64 execution) guarantees continuity between/after its runs.
 
 on:
   schedule:
@@ -24,8 +24,8 @@ concurrency:
 
 jobs:
   resume:
-    name: "Resume v2 evolution if stopped (ARM)"
-    runs-on: ubuntu-24.04-arm
+    name: "Resume v2 evolution if stopped (ARM64 execution)"
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -63,10 +63,12 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
               fh.write(f"should_run={'true' if should else 'false'}\n")
           PY
-      - name: Resume evolution from saved state (one silent block, ARM)
+      - name: Resume evolution from saved state (one silent block, ARM64)
         if: steps.check.outputs.should_run == 'true'
         run: |
-          python3 scripts/run_v2_local.py --generations 12 \
+          docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" -w /work python:3.12-slim \
+            python3 scripts/run_v2_local.py --generations 12 \
             --state v2_world/state.json \
             --export v2_world/phone_model.json \
             --publish-docs --docs docs/v2_data.json
