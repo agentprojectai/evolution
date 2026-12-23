@@ -1,7 +1,9 @@
 name: "Evolution v2 — 20 parallel islands, one world"
 
-# ARM: phones use ARM chipsets, so v2 evolves and benchmarks on ARM runners
-# (ubuntu-24.04-arm) — pure-stdlib Python, no x86 assumptions anywhere.
+# ARM: phones use ARM chipsets, so v2 code EXECUTES as ARM64 (--platform
+# linux/arm64 containers below; native ARM runner labels were rejected at
+# startup for this repo — run 51333848996 — so emulation on standard hosts
+# is used, and the same pure-stdlib code runs natively on a real ARM phone).
 # Same silent-block discipline as v1 (see V2_DESIGN.md): each VM takes a
 # strided island slice, evolves in silence for a whole block, uploads ONE
 # artifact. The aggregator only pools/selects/merges culture — it never
@@ -42,7 +44,7 @@ concurrency:
 jobs:
   shard:
     name: "V2 Shard ${{ matrix.shard }} (1/20 VMs)"
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -51,15 +53,14 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Evolve island shard ${{ matrix.shard }} (silent v2 block)
+      - name: Evolve island shard ${{ matrix.shard }} (silent v2 block, ARM64)
         run: |
           GEN="${{ inputs.generations_per_shard || '12' }}"
           SEEDARG=""
           if [ -n "${{ inputs.seed }}" ]; then SEEDARG="--seed ${{ inputs.seed }}"; fi
-          python3 scripts/run_v2_shard.py --shard ${{ matrix.shard }} --shards 20 \
+          docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" -w /work python:3.12-slim \
+            python3 scripts/run_v2_shard.py --shard ${{ matrix.shard }} --shards 20 \
             --generations "$GEN" $SEEDARG --out "shard_results/v2-shard-${{ matrix.shard }}.json"
       - uses: actions/upload-artifact@v4
         with:
@@ -70,7 +71,7 @@ jobs:
   aggregate:
     name: "Merge 20 v2 islands into one world"
     needs: shard
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -84,10 +85,10 @@ jobs:
           pattern: v2-shard-*
           path: shards
           merge-multiple: true
-      - name: Run tests (v1 + v2)
-        run: python3 -m unittest discover -s tests -v
-      - name: Merge islands (pure reduction + migration breeding)
-        run: python3 scripts/merge_v2_shards.py --input shards
+      - name: Run tests (v1 + v2, ARM64)
+        run: docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work python:3.12-slim python3 -m unittest discover -s tests -v
+      - name: Merge islands (pure reduction + migration breeding, ARM64)
+        run: docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work python:3.12-slim python3 scripts/merge_v2_shards.py --input shards
       - name: Commit evolved v2 world state
         run: |
           git config user.name "github-actions[bot]"

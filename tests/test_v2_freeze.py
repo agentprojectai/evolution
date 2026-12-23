@@ -97,13 +97,13 @@ class FreezeLanguageTests(unittest.TestCase):
 
 
 class ArmAndRestarterTests(unittest.TestCase):
-    def test_v2_workflows_run_on_arm(self):
+    def test_v2_workflows_execute_arm64(self):
         for path in (".github/workflows/evolution-v2.yml",
                      ".github/workflows/evolution-v2-restarter.yml"):
             with open(path) as fh:
                 text = fh.read()
-            self.assertIn("ubuntu-24.04-arm", text, path)
-            self.assertNotIn("ubuntu-latest", text, path)
+            self.assertIn("--platform linux/arm64", text, path)
+            self.assertNotIn("ubuntu-24.04-arm", text, path)  # rejected at startup (run 51333848996)
 
     def test_v1_has_no_autonomous_compute(self):
         with open(".github/workflows/evolution.yml") as fh:
