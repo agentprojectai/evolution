@@ -1,13 +1,13 @@
-# Evolution world — generation 183
+# Evolution world — generation 188
 
-- Generated: 2026-12-23T09:11:46.730591+00:00
-- pop: 290
-- avg_intelligence: 0.8176
-- max_intelligence: 0.9524
-- avg_efficiency: 0.9749
-- avg_energy: 145.7
+- Generated: 2026-12-23T10:01:28.046336+00:00
+- pop: 320
+- avg_intelligence: 0.8236
+- max_intelligence: 0.9533
+- avg_efficiency: 0.9712
+- avg_energy: 133.1
 - max_stage: 6
-- stage distribution: [0, 0, 0, 0, 7, 197, 86]
+- stage distribution: [0, 0, 0, 0, 3, 207, 110]
 - champion code solutions: 6
   - `sum_list` (gen 72, org #5188, 45 evaluations)
   - `count_even` (gen 73, org #5188, 45 evaluations)

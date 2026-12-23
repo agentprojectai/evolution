@@ -131,6 +131,23 @@ per candidate evaluated. Early champions are things like `return sum([x*x for x 
 sum-of-squares — genuinely evolved, genuinely correct, and saved under `champions/` + the dashboard.
 A wasteful search burns the reward before it earns it: efficiency is selected even here.
 
+### Tiny phone brains: evolved builders, learned symbols
+Stage-≥2 organisms can train a real (tiny) neural next-token model on
+English/Python/C++ token streams (`corpus/` seed texts + procedurally varied
+templates). The genome does not store weights — it encodes the *brain-builder*:
+context length (memory), hidden width (planning/tool), learning rate, and how
+many symbols the vocabulary may contain (language + code + abstraction).
+Lifetime training is billed as energy and paid by accuracy gain, so evolution
+selects builders that learn well per joule. The best builder is kept as
+`brain_champion`; `python3 scripts/export_brain.py --steps 6000 --update-state`
+retrains it deterministically and writes `brains/phone_brain.py` +
+`phone_brain.json` — a dependency-free runner you can copy to a phone Python
+app. Honest scale: ≈200–420 symbol vocabulary, ≈12k–26k parameters,
+next-token accuracy in the teens of percent on held-out seed text — a working
+toy language model, not a phone ChatGPT. It grows with (a) bigger/better
+corpora dropped into `corpus/`, (b) memory/planning genes widening context and
+hidden layers, and (c) language-tagged streams + quantization on the roadmap.
+
 ## 🗂️ Map of the repo
 ```
 evolution/
@@ -138,6 +155,7 @@ evolution/
   engine.py       the world: foraging, climates, energy economy, selection
   tasks.py        prediction / arithmetic / maze solvers (genome-gated, step-billed)
   code_solver.py  programming primitives, GP search, hidden-test grading, champion code
+  tiny_brain.py   trainable tiny neural LM whose architecture is decoded from the genome
   report.py       world/dashboard/docs snapshots (+ champion .py exports)
 dashboard/        observer UI (canvas world, inspector, charts, code gallery)
 server.py         live observer + stepper (stdlib only)
@@ -149,6 +167,8 @@ tests/            unittest suite (genome, solvers, code synthesis, world bounds)
 world/            committed living state: world_state.json, dashboard_data.json,
                   history.jsonl (full timeline), summary.md
 champions/        evolved programs as runnable .py files
+corpus/           seed English/Python/C++ streams brains learn from
+brains/           exported champion tiny-brain weights + phone runner
 .github/workflows/evolution.yml   the 20-VM pipeline
 ```
 

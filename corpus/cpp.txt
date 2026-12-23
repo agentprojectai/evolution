@@ -1,0 +1,52 @@
+#include <iostream>
+using namespace std;
+int add(int a, int b) {
+    return a + b;
+}
+int square(int x) {
+    return x * x;
+}
+int main() {
+    cout << add(2, 3) << endl;
+    return 0;
+}
+#include <iostream>
+using namespace std;
+int main() {
+    for (int i = 0; i < 5; i++) {
+        cout << i << " ";
+    }
+    cout << endl;
+    return 0;
+}
+#include <iostream>
+using namespace std;
+int main() {
+    int total = 0;
+    for (int n = 1; n <= 10; n++) {
+        total = total + n;
+    }
+    cout << total << endl;
+    return 0;
+}
+#include <iostream>
+using namespace std;
+bool is_even(int n) {
+    return n % 2 == 0;
+}
+int main() {
+    if (is_even(4)) {
+        cout << "even" << endl;
+    } else {
+        cout << "odd" << endl;
+    }
+    return 0;
+}
+int multiply(int a, int b) {
+    return a * b;
+}
+int clamp(int x, int lo, int hi) {
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
+}
