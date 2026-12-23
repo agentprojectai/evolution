@@ -12,8 +12,10 @@ const ACT_ICON = {
   coding: ["💻", "writing code"],
   sharing: ["🤝", "sharing memories"],
   resting: ["💤", "resting"],
+  fleeing: ["🏃", "fleeing a predator"],
+  predator: ["🐺", "predator"],
 };
-const FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"];
+const FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "fleeing", "sharing", "resting", "predator"];
 let DATA = null, LIVE = false, selected = null;
 let FRAMES = null, playhead = 0, lastFi = -1, lastFrameGen = null;
 
@@ -60,6 +62,13 @@ function drawStatic(t) {
       ctx.font = (coding ? 25 + 4 * Math.sin(t / 280 + o.id) : 21) + "px serif";
       ctx.fillText(icon, x, y);
     }
+    for (const p of (DATA.predators || [])) {
+      const x = ((p.x + 0.5) / grid) * W, y = ((p.y + 0.5) / grid) * H;
+      ctx.beginPath(); ctx.arc(x, y, 19, 0, 7);
+      ctx.strokeStyle = "#e5534b"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.font = "27px serif";
+      ctx.fillText("🐺", x, y);
+    }
   }
 }
 
@@ -84,7 +93,8 @@ function drawReplay(t, dt) {
     const x = ((x0 + (x1 - x0) * frac + 0.5) / grid) * W;
     const y = ((y0 + (y1 - y0) * frac + 0.5) / grid) * H;
     const act = r ? r[3] : s[3], stage = r ? r[4] : s[4];
-    if (stage >= 6) { ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    if (act === 8) { ctx.beginPath(); ctx.arc(x, y, 19, 0, 7); ctx.strokeStyle = "#e5534b"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    else if (stage >= 6) { ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.5; ctx.stroke(); }
     if (selected && selected.id === id) { ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke(); }
     ctx.font = (act === 4 ? 25 + 4 * Math.sin(t / 280 + id) : 21) + "px serif";
     ctx.fillText((ACT_ICON[FRAME_ACTS[act]] || ACT_ICON.resting)[0], x, y);
@@ -113,7 +123,7 @@ async function loadFrames() {
 }
 
 function updateReplayStats(fi) {
-  const F = FRAMES.frames, frame = F[fi];
+  const F = FRAMES.frames, frame = F[fi].filter(r => r[0] > 0);
   const sc = {}; let maxStage = 0;
   for (const r of frame) { sc[r[4]] = (sc[r[4]] || 0) + 1; if (r[4] > maxStage) maxStage = r[4]; }
   let most = 0; for (const k in sc) if ((sc[k] || 0) > (sc[most] || 0)) most = +k;
@@ -122,7 +132,7 @@ function updateReplayStats(fi) {
   $("statStageSub").textContent = `${STAGE_NAMES[maxStage] || ""} · most creatures: Stage ${most} (${sc[most] || 0})`;
   $("statPop").textContent = frame.length;
   if (fi > 0) {
-    const prev = new Set(F[fi - 1].map(r => r[0])), ids = new Set(frame.map(r => r[0]));
+    const prev = new Set(F[fi - 1].filter(r => r[0] > 0).map(r => r[0])), ids = new Set(frame.map(r => r[0]));
     let born = 0, pruned = 0;
     for (const id of ids) if (!prev.has(id)) born++;
     for (const id of prev) if (!ids.has(id)) pruned++;
@@ -189,6 +199,7 @@ $("world").addEventListener("click", ev => {
       if (d < bd) { bd = d; row = r; }
     }
     if (row && bd < 34 * 34) {
+      if (row[0] < 0) { $("creatureInfo").textContent = "🐺 Predator — hunting your creatures. Sharp-eyed prey flee early, clustered prey mob it, robust prey shrug off bites."; return; }
       selected = {id: row[0]};
       const act = ACT_ICON[FRAME_ACTS[row[3]]] || ACT_ICON.resting;
       const full = (DATA.organisms || []).find(o => o.id === row[0]);

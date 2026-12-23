@@ -240,7 +240,7 @@ class GuardrailTests(unittest.TestCase):
         cfg["grid_size"] = 20
         world = World(cfg, seed=81)
         world.run_generations(4)
-        allowed = {"foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"}
+        allowed = {"foraging", "pattern", "arithmetic", "maze", "coding", "fleeing", "sharing", "resting"}
         acts = {o.get("activity") for o in world.organisms}
         self.assertTrue(acts <= allowed)
         self.assertTrue(all(acts))
@@ -258,13 +258,55 @@ class GuardrailTests(unittest.TestCase):
         self.assertTrue(frame)
         for row in frame:
             self.assertEqual(len(row), 5)
-            self.assertIn(row[3], range(7))
-            self.assertTrue(0 <= row[4] <= 6)
+            if row[0] < 0:  # predator row
+                self.assertEqual(row[3], 8)
+            else:
+                self.assertIn(row[3], range(8))
+                self.assertTrue(0 <= row[4] <= 6)
         out1 = {"frames": [[[1, 2, 3, 0, 1]]]}
         out2 = {"frames": [[[2, 4, 5, 4, 6], [1, 9, 9, 0, 0]]]}
         stitched = stitch_frames([out1, out2], 100, 48)
         self.assertEqual(stitched["start_generation"], 100)
         self.assertEqual(sorted(r[0] for r in stitched["frames"][0]), [1, 2])
+
+
+class PredatorTests(unittest.TestCase):
+    def test_predators_hunt_and_multiply(self):
+        cfg = load_config()
+        cfg["initial_population"] = 30
+        cfg["grid_size"] = 24
+        cfg["ticks_per_season"] = 6
+        world = World(cfg, seed=101)
+        self.assertTrue(world.predators)  # genesis seeds a few predators
+        world.predators[0]["energy"] = 500.0
+        world.predators[0]["x"] = world.organisms[0]["x"]
+        world.predators[0]["y"] = world.organisms[0]["y"]
+        world.config["predator_cap"] = 40
+        before = len(world.predators)
+        world.run_generations(3)
+        self.assertGreaterEqual(len(world.predators), before)  # rich predators reproduce
+        self.assertTrue(any(o["stats"].get("hurt_by_predator", 0) > 0
+                            or o.get("activity") == "fleeing" for o in world.organisms))
+
+    def test_fleeing_creature_warns_neighbour(self):
+        cfg = load_config()
+        cfg["initial_population"] = 2
+        cfg["grid_size"] = 30
+        cfg["ticks_per_season"] = 2
+        world = World(cfg, seed=102)
+        prey, neighbour = world.organisms[0], world.organisms[1]
+        for o in (prey, neighbour):
+            o["genome"] = {k: 0.5 for k in G.GENES}
+            o["genome"]["perception"] = 0.95
+            o["genome"]["sociality"] = 0.9
+            o["energy"] = 150.0
+        prey["x"], prey["y"] = 15, 15
+        neighbour["x"], neighbour["y"] = 16, 15
+        neighbour["memory"] = []
+        world.predators = [world._new_predator(19, 15)]
+        world._forage("plenty")
+        self.assertGreater(world._act_counts.get(prey["id"], {}).get("fleeing", 0), 0)
+        self.assertTrue(any(m[2] < 0 for m in neighbour["memory"]))
 
 if __name__ == "__main__":
     unittest.main()

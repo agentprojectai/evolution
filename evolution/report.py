@@ -11,7 +11,7 @@ from typing import Dict, List
 from . import genome as G
 
 
-FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"]
+FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "fleeing", "sharing", "resting", "predator"]
 
 
 def capture_frame(world) -> List[List]:
@@ -22,6 +22,8 @@ def capture_frame(world) -> List[List]:
         act = o.get("activity", "resting")
         code = FRAME_ACTS.index(act) if act in FRAME_ACTS else 6
         frame.append([o["id"], o["x"], o["y"], code, G.derived(o["genome"])["stage"]])
+    for p in getattr(world, "predators", []):
+        frame.append([-p["id"], p["x"], p["y"], 8, 0])  # negative id = predator row
     return frame
 
 
@@ -95,6 +97,7 @@ def build_dashboard_data(state: Dict) -> Dict:
         "resources": state.get("resources", [])[:900],
         "history": history,
         "champions": state.get("champions", []),
+        "predators": [{"id": p["id"], "x": p["x"], "y": p["y"]} for p in state.get("predators", [])],
         "archive_top": state.get("archive", [])[:10],
         "stage_counts": stage_counts,
         "summary": summary,

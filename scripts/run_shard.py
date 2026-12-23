@@ -47,13 +47,19 @@ def main():
     mine = [o for o in state.get("organisms", []) if (o["id"] % args.shards) == (args.shard % args.shards)]
     # deterministic id space per shard so children never collide across VMs
     id_offset = args.shard * 1_000_000
+    mine_p = [p for p in state.get("predators", []) if (p["id"] % args.shards) == (args.shard % args.shards)]
     world = World.from_state(state, seed=base_seed + start_gen * 7919 + args.shard * 104729,
-                             organisms=mine, id_offset=id_offset)
+                             organisms=mine, id_offset=id_offset, predators=mine_p)
     # Scale the GLOBAL carrying capacity down to this island's slice, otherwise
     # every VM would try to grow a full 320-organism world on its own.
     import math
     world.config["carrying_capacity"] = max(12, math.ceil(cfg["carrying_capacity"] / args.shards))
     world.config["min_population_guard"] = max(6, math.ceil(cfg["min_population_guard"] / args.shards))
+    world.config["predator_cap"] = max(2, math.ceil(cfg.get("predator_cap", 40) / args.shards))
+    if not world.predators:  # pre-predator save: seed this island's hunters
+        _gs = world.config["grid_size"]
+        for _ in range(max(1, int(world.config.get("predator_cap", 2)) // 2)):
+            world.predators.append(world._new_predator(world.rng.randrange(_gs), world.rng.randrange(_gs)))
     print(f"Shard {args.shard}/{args.shards}: {len(mine)} organisms, evolving {args.generations} seasons from gen {start_gen}...")
     rows, frames = [], []
     if args.time_budget_seconds and args.time_budget_seconds > 0:
@@ -75,7 +81,7 @@ def main():
         "base_generation": start_gen, "generations_run": args.generations,
         "organisms": [{k: v for k, v in o.items() if not k.startswith("_")} for o in world.organisms],
         "history": rows, "frames": frames, "champions": world.champions,
-        "archive": world.archive[:15], "next_id": world.next_id,
+        "archive": world.archive[:15], "next_id": world.next_id, "predators": world.predators,
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as fh:

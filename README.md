@@ -23,7 +23,7 @@ build from nothing.
   At zero energy, the creature dies. Babies inherit a mix of both parents'
   genes with small random changes.
 - **The world** is one shared grid with changing climates (plenty, drought,
-  toxin blooms, task festivals…), food patches, and poisonous spots. Neighbours
+  toxin blooms, task festivals…), food patches, poisonous spots — and 🐺 predators that hunt, evolve, and multiply. Prey survive by noticing danger early, fleeing, remembering danger spots, warning neighbours, and mobbing attackers in groups. Neighbours
   who have evolved language and sociality share memories of good feeding spots
   — helping pays, because helpers and helped both survive better.
 - **Jobs** pay energy, but only creatures whose genes have evolved the right
