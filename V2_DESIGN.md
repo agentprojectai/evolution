@@ -136,9 +136,14 @@ If a gate fails, fix that layer's representation — do not add new layers.
 
 - **Route A for blueprint evolution:** the sandbox/machine dialect is the
   agents' own tool-operation language. Blueprints evolve without Python or
-  C++ ever appearing in evolution. (Expanding the machine substrate —
-  variables, branching, loops, files — is the next milestone; the current
-  register-pipeline machine is its first form.)
+  C++ ever appearing in evolution. The substrate is a real inner computer
+  (`evolution_v2/machine.py`): registers, memory cells, jumps/conditionals,
+  and firmware transforms, executed for real with fault feedback — a fault
+  on a real job burns energy like touching fire, not taught as a lesson.
+  Agents learn machine programs by trial against that feedback (faults
+  score below wrong answers), copy/repair peers' programs, and store them
+  in culture. Register/memory counts are blueprint traits. The identical
+  interpreter runs on the phone from the frozen model.
 - **Python/C++ only at freeze:** when a model is frozen for the phone, one
   final "lifetime" teaches it Python and C++ renderings of its learned
   procedures (`language_curriculum.teach_languages`, renderers in the

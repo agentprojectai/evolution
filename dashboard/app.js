@@ -202,8 +202,8 @@ function renderV2() {
   $("v2Pop").textContent = V2.pop;
   $("v2Neurons").textContent = sm.avg_neurons != null ? sm.avg_neurons : "–";
   $("v2NeuronsSub").textContent = sm.avg_max_neurons_bp != null ? `blueprint budget avg ${sm.avg_max_neurons_bp}` : "";
-  $("v2Culture").textContent = (sm.culture_words || 0) + (sm.culture_procedures || 0);
-  $("v2CultureSub").textContent = `${sm.culture_words || 0} words · ${sm.culture_procedures || 0} programs`;
+  $("v2Culture").textContent = (sm.culture_words || 0) + (sm.culture_procedures || 0) + (sm.culture_machine_programs || 0);
+  $("v2CultureSub").textContent = `${sm.culture_words || 0} words · ${sm.culture_procedures || 0} programs · ${sm.culture_machine_programs || 0} machine programs`;
   const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
   const traits = [
     ["🎯 learn rate", pct(sm.avg_learn_rate)],
@@ -232,8 +232,10 @@ function renderV2() {
     `<div><b>${esc(n)}</b> = ${esc((e.ops || []).join(" → "))} <span class="dim">(support ${e.support})</span></div>`).join("");
   const lexLines = Object.entries(cul.lexicon_supports || {}).map(([m, sup]) =>
     `<div>word <b>${esc(m)}</b> <span class="dim">(support ${sup})</span></div>`).join("");
+  const machLines = Object.entries(cul.machine_procedures || {}).map(([n, e]) =>
+    `<div>🖥️ <b>${esc(n)}</b> — ${(e.program || []).length} machine instructions <span class="dim">(support ${e.support})</span></div>`).join("");
   $("v2CultureList").innerHTML =
-    (proLines || "<div>No shared programs yet.</div>") + (lexLines || "<div>No invented words yet.</div>");
+    (proLines || "<div>No shared programs yet.</div>") + (lexLines || "<div>No invented words yet.</div>") + machLines;
   drawV2Chart();
 }
 

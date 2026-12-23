@@ -17,7 +17,7 @@ from typing import Dict, List
 
 from .brain import Brain
 from .phone import PhoneBrain
-from .sandbox import HARD_TASKS, PROCEDURE_TASKS, get_task
+from .sandbox import HARD_TASKS, MACHINE_TASKS, PROCEDURE_TASKS, get_machine_task, get_task
 
 
 def heldout_inputs(name: str) -> List:
@@ -52,6 +52,21 @@ def evaluate_phone(phone: PhoneBrain) -> Dict:
         tasks_passed += 1 if good else 0
         inputs_passed += okc
         inputs_total += len(inputs)
+    for name in sorted(getattr(phone, "machine_programs", {})):
+        if name not in MACHINE_TASKS:
+            continue
+        ref, _ex, test_pool = get_machine_task(name)
+        okc = 0
+        for x in test_pool:
+            r = phone.run_machine_program(name, copy.deepcopy(x))
+            steps += r.get("steps", 0)
+            if r.get("status") == "ok" and r.get("output") == ref(copy.deepcopy(x)):
+                okc += 1
+        good = okc == len(test_pool) and len(test_pool) > 0
+        details[f"machine:{name}"] = {"passed": okc, "total": len(test_pool), "ok": good}
+        tasks_passed += 1 if good else 0
+        inputs_passed += okc
+        inputs_total += len(test_pool)
     total = len(details)
     return {
         "tasks_passed": tasks_passed, "tasks_total": total,

@@ -51,6 +51,7 @@ def build_v2_dashboard(world) -> Dict:
             "wins_last_season": int(last.get("wins", 0)),
             "culture_words": len(world.culture["lexicon"]),
             "culture_procedures": len(world.culture["procedures"]),
+            "culture_machine_programs": len(world.culture.get("machine_procedures", {})),
         },
         "culture": {
             "lexicon_supports": {m: int(e.get("support", 0))
@@ -58,6 +59,9 @@ def build_v2_dashboard(world) -> Dict:
             "procedures": {n: {"ops": e.get("ops", []),
                                "support": int(e.get("support", 0))}
                            for n, e in world.culture["procedures"].items()},
+            "machine_procedures": {n: {"program": e.get("program", []),
+                                       "support": int(e.get("support", 0))}
+                                   for n, e in world.culture.get("machine_procedures", {}).items()},
         },
         "phone": phone,
         "best_blueprint": dict(best["blueprint"]) if best is not None else None,

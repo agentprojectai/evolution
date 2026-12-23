@@ -26,7 +26,7 @@ learned/pruned inside a lifetime and shared as culture. Route A: evolution
 never sees Python/C++ — those are taught only in the freeze lifetime, as
 learned knowledge in the frozen phone model (blueprint unchanged).
 **v1 compute is paused** (no schedule/push trigger); all 20 VMs serve v2
-**as ARM64 execution** (like your phone's chipset), and a 5-minute restarter
+**as ARM64 execution** (like your phone's chipset). Each agent also has a real inner computer (registers, memory, jumps) whose fault feedback — burns on bad programs — teaches by consequence, not instruction. A 5-minute restarter
 watchdog resumes evolution from saved state whenever it stops. v2 appears on **this same webpage**
 (a second panel fed by `docs/v2_data.json`: blueprint traits, culture,
 frozen phone size + held-out benchmark), evolves hourly on the same

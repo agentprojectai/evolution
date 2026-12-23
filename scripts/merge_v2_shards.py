@@ -7,12 +7,12 @@ conflicts), and breeds one migration step to reach target population
 v2 world + best frozen phone model. See V2_DESIGN.md.
 """
 from __future__ import annotations
-import argparse, json, os, random, sys
+import argparse, copy, json, os, random, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from evolution_v2.blueprint import crossover, mutate
 from evolution_v2.brain import Brain
-from evolution_v2.sandbox import WorldV2, merge_cultures, task_examples, PROCEDURE_TASKS, HARD_TASKS
+from evolution_v2.sandbox import WorldV2, merge_cultures, task_examples, PROCEDURE_TASKS, HARD_TASKS, MACHINE_TASKS, get_machine_task
 from evolution_v2.phone import PhoneBrain
 from evolution_v2.report import write_v2_snapshot
 from evolution_v2.language_curriculum import teach_languages
@@ -75,6 +75,12 @@ def main():
         for name, e in pro[:1]:
             if name in PROCEDURE_TASKS or name in HARD_TASKS:
                 brain.learn_procedure_from_demo(name, e["ops"], task_examples(name))
+        mpro = list(culture.get("machine_procedures", {}).items()); rng.shuffle(mpro)
+        for name, e in mpro[:1]:
+            if name in MACHINE_TASKS:
+                _ref, ex_ins, _tp = get_machine_task(name)
+                _ex = [(copy.deepcopy(x), _ref(copy.deepcopy(x))) for x in ex_ins]
+                brain.learn_machine_from_demo(name, e["program"], _ex)
         agents.append({"id": next_id, "lineage": p1.get("lineage", p1["id"]),
                        "parent_id": p1["id"], "energy": 45.0, "age": 0,
                        "last_fitness": 0.0, "blueprint": bp,
