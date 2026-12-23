@@ -34,8 +34,12 @@ The dashboard is the “person looking from outside” view onto one real simula
   table with climates/births/starvation, and **the code gallery** — actual programs evolved by
   organisms, saved when they pass hidden tests.
 
-No server? `docs/` contains a static snapshot dashboard (serve the repo root statically or
-enable GitHub Pages on `/docs`) showing the last committed world state.
+No server? `docs/` contains a static snapshot dashboard showing the last committed world state.
+To host it on **GitHub Pages** (one-time, ~20 seconds — the API token in this sandbox lacks the
+`pages` permission, hence manual): repo **Settings → Pages → Build and deployment → Deploy from a
+branch → branch `arena/999bf2de-evolution`, folder `/docs`** (after merging to `main`, switch the
+source to `main`). The page then lives at `https://agentprojectai.github.io/evolution/` and
+**polls `dashboard_data.json` every 6 s**, animating each new snapshot the 20-VM aggregator commits.
 
 ## ☁️ Running entirely in GitHub Actions — all 20 VMs at once
 
