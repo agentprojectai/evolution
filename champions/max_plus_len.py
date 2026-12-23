@@ -1,4 +1,4 @@
-# Evolved by organism #12452 at generation 153 
-# task=max_plus_len evaluations=183 intelligence=0.7203
+# Evolved by organism #59016225 at generation 267 
+# task=max_plus_len evaluations=90 intelligence=0.6522
 def solve(xs):
     return (max(xs, default=0) + len(xs))

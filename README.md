@@ -88,11 +88,12 @@ fresh batches are regenerated every time instead of trusted once.
 
 GitHub Actions runs 20 machines at once. The population is split by organism
 ID (a matrix-style partition): each machine takes its slice, evolves it in
-silence for a whole block of seasons (40 by default), and uploads one result
+silence for a whole block of seasons (12 by default; blocks land hourly), and uploads one result
 file. The aggregator only *merges* finished slices into the one shared world —
 it never re-runs their work. Two touches per machine per block: check out,
-upload once. The page therefore jumps forward when a block reports back, and
-is frozen in between — by design.
+upload once. Each block's seasons are recorded as replay frames, so the page plays the
+latest block season-by-season with smooth motion and keeps moving between
+blocks; fresh frames land hourly.
 
 ## Repository map
 

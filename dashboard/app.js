@@ -13,7 +13,9 @@ const ACT_ICON = {
   sharing: ["🤝", "sharing memories"],
   resting: ["💤", "resting"],
 };
+const FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"];
 let DATA = null, LIVE = false, selected = null;
+let FRAMES = null, playhead = 0, lastFi = -1, lastFrameGen = null;
 
 const esc = s => String(s || "").replace(/</g, "&lt;");
 const gridOf = () => (DATA && DATA.config && DATA.config.grid_size) || 48;
@@ -29,11 +31,12 @@ async function load() {
     if (LIVE) return; // transient error: keep last live data
     const r = await fetch("dashboard_data.json");
     DATA = await r.json();
+    loadFrames();
   }
   render();
 }
 
-function draw(t) {
+function drawStatic(t) {
   const cv = $("world");
   const ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height, grid = gridOf();
@@ -58,14 +61,82 @@ function draw(t) {
       ctx.fillText(icon, x, y);
     }
   }
+}
+
+function drawReplay(t, dt) {
+  const cv = $("world"), ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height, grid = FRAMES.grid || gridOf(), F = FRAMES.frames;
+  playhead += dt / 900;
+  const fi = Math.floor(playhead) % F.length, fj = (fi + 1) % F.length, frac = playhead - Math.floor(playhead);
+  if (fi !== lastFi) { lastFi = fi; if (F.length > 1) updateReplayStats(fi); }
+  const cur = new Map(F[fi].map(r => [r[0], r])), nxt = new Map(F[fj].map(r => [r[0], r]));
+  ctx.fillStyle = "#0b0f16"; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const ids = [...new Set([...cur.keys(), ...nxt.keys()])].sort((a, b) => {
+    const ca = (cur.get(a) || nxt.get(a))[3] === 4 ? 1 : 0;
+    const cb = (cur.get(b) || nxt.get(b))[3] === 4 ? 1 : 0;
+    return ca - cb;
+  });
+  for (const id of ids) {
+    const r = cur.get(id), s = nxt.get(id);
+    const x0 = r ? r[1] : s[1], y0 = r ? r[2] : s[2];
+    const x1 = s ? s[1] : x0, y1 = s ? s[2] : y0;
+    const x = ((x0 + (x1 - x0) * frac + 0.5) / grid) * W;
+    const y = ((y0 + (y1 - y0) * frac + 0.5) / grid) * H;
+    const act = r ? r[3] : s[3], stage = r ? r[4] : s[4];
+    if (stage >= 6) { ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    if (selected && selected.id === id) { ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.font = (act === 4 ? 25 + 4 * Math.sin(t / 280 + id) : 21) + "px serif";
+    ctx.fillText((ACT_ICON[FRAME_ACTS[act]] || ACT_ICON.resting)[0], x, y);
+  }
+}
+
+let lastT = 0;
+function draw(t) {
+  const dt = Math.min(100, lastT ? t - lastT : 16);
+  lastT = t;
+  if (!LIVE && FRAMES && FRAMES.frames && FRAMES.frames.length > 1) drawReplay(t, dt);
+  else drawStatic(t);
   requestAnimationFrame(draw);
+}
+
+async function loadFrames() {
+  if (LIVE) return;
+  try {
+    const r = await fetch("frames.json");
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || !Array.isArray(d.frames) || !d.frames.length) return;
+    if (d.start_generation !== lastFrameGen) { lastFrameGen = d.start_generation; playhead = 0; lastFi = -1; }
+    FRAMES = d;
+  } catch (e) { /* static mode without frames is fine */ }
+}
+
+function updateReplayStats(fi) {
+  const F = FRAMES.frames, frame = F[fi];
+  const sc = {}; let maxStage = 0;
+  for (const r of frame) { sc[r[4]] = (sc[r[4]] || 0) + 1; if (r[4] > maxStage) maxStage = r[4]; }
+  let most = 0; for (const k in sc) if ((sc[k] || 0) > (sc[most] || 0)) most = +k;
+  $("chipGen").textContent = FRAMES.start_generation + fi + 1;
+  $("statStage").textContent = "Stage " + maxStage;
+  $("statStageSub").textContent = `${STAGE_NAMES[maxStage] || ""} · most creatures: Stage ${most} (${sc[most] || 0})`;
+  $("statPop").textContent = frame.length;
+  if (fi > 0) {
+    const prev = new Set(F[fi - 1].map(r => r[0])), ids = new Set(frame.map(r => r[0]));
+    let born = 0, pruned = 0;
+    for (const id of ids) if (!prev.has(id)) born++;
+    for (const id of prev) if (!ids.has(id)) pruned++;
+    $("statPruned").textContent = pruned;
+    $("statBornSub").textContent = `Born last season: ${born}`;
+  }
 }
 
 function render() {
   if (!DATA) return;
   const s = DATA.summary || {};
   $("chipGen").textContent = DATA.generation;
-  $("pollNote").textContent = LIVE ? "live server" : "saved snapshot · updates after each 20-machine block";
+  $("pollNote").textContent = LIVE ? "live server"
+    : (FRAMES && FRAMES.frames.length > 1 ? "playing the latest block season-by-season · fresh blocks land hourly" : "saved snapshot · updates hourly");
   $("controlsCard").hidden = !LIVE;
 
   const maxStage = (s.max_stage != null ? s.max_stage : 0);
@@ -109,6 +180,23 @@ $("world").addEventListener("click", ev => {
   const cv = ev.currentTarget, rect = cv.getBoundingClientRect();
   const px = (ev.clientX - rect.left) * (cv.width / rect.width);
   const py = (ev.clientY - rect.top) * (cv.height / rect.height);
+  if (!LIVE && FRAMES && FRAMES.frames.length > 1) {
+    const F = FRAMES.frames, fi = Math.floor(playhead) % F.length, grid = FRAMES.grid || gridOf();
+    let row = null, bd = Infinity;
+    for (const r of F[fi]) {
+      const x = ((r[1] + 0.5) / grid) * cv.width, y = ((r[2] + 0.5) / grid) * cv.height;
+      const d = (x - px) ** 2 + (y - py) ** 2;
+      if (d < bd) { bd = d; row = r; }
+    }
+    if (row && bd < 34 * 34) {
+      selected = {id: row[0]};
+      const act = ACT_ICON[FRAME_ACTS[row[3]]] || ACT_ICON.resting;
+      const full = (DATA.organisms || []).find(o => o.id === row[0]);
+      $("creatureInfo").textContent = `#${row[0]} · Stage ${row[4]} ${STAGE_NAMES[row[4]] || ""} · ${act[0]} ${act[1]}` +
+        (full ? ` · energy ${Math.round(full.energy)} · intelligence ${full.intelligence}` : "");
+    }
+    return;
+  }
   const grid = gridOf();
   let best = null, bd = Infinity;
   for (const o of DATA.organisms) {

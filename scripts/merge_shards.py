@@ -17,7 +17,7 @@ import argparse, glob, json, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from evolution import genome as G
 from evolution.engine import World, load_config
-from evolution.report import append_trace, write_snapshot
+from evolution.report import append_trace, stitch_frames, write_snapshot
 
 
 def weighted_mean(rows, key, weight_key="pop"):
@@ -161,6 +161,11 @@ def main():
     state["history"] = (base.get("history", []) + merged_rows)[-600:]
 
     data = write_snapshot(".", state)
+    frames_payload = stitch_frames(shards, base.get("generation", 0), cfg["grid_size"])
+    for dest in ("world/frames.json", "docs/frames.json"):
+        with open(dest, "w") as fh:
+            json.dump(frames_payload, fh)
+    print(f"Replay frames: {len(frames_payload['frames'])} seasons -> world/frames.json + docs/frames.json")
     append_trace(".", merged_rows)
     s = data["summary"]
     print(f"Global generation {new_generation}: pop={s.get('pop')} avg_intel={s.get('avg_intelligence')} "

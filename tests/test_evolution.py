@@ -247,5 +247,24 @@ class GuardrailTests(unittest.TestCase):
         data = build_dashboard_data(world.to_state())
         self.assertTrue(all(o.get("activity") in allowed for o in data["organisms"]))
 
+    def test_capture_and_stitch_frames(self):
+        from evolution.report import capture_frame, stitch_frames
+        cfg = load_config()
+        cfg["initial_population"] = 20
+        cfg["grid_size"] = 16
+        world = World(cfg, seed=91)
+        world.run_generations(3)
+        frame = capture_frame(world)
+        self.assertTrue(frame)
+        for row in frame:
+            self.assertEqual(len(row), 5)
+            self.assertIn(row[3], range(7))
+            self.assertTrue(0 <= row[4] <= 6)
+        out1 = {"frames": [[[1, 2, 3, 0, 1]]]}
+        out2 = {"frames": [[[2, 4, 5, 4, 6], [1, 9, 9, 0, 0]]]}
+        stitched = stitch_frames([out1, out2], 100, 48)
+        self.assertEqual(stitched["start_generation"], 100)
+        self.assertEqual(sorted(r[0] for r in stitched["frames"][0]), [1, 2])
+
 if __name__ == "__main__":
     unittest.main()
