@@ -11,6 +11,38 @@ from typing import Dict, List
 from . import genome as G
 
 
+FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"]
+
+
+def capture_frame(world) -> List[List]:
+    """One season of the world as compact rows [id, x, y, act_code, stage]
+    (act_code indexes FRAME_ACTS) — the replay frames the website plays."""
+    frame = []
+    for o in world.organisms:
+        act = o.get("activity", "resting")
+        code = FRAME_ACTS.index(act) if act in FRAME_ACTS else 6
+        frame.append([o["id"], o["x"], o["y"], code, G.derived(o["genome"])["stage"]])
+    return frame
+
+
+def stitch_frames(shard_outputs: List[Dict], base_generation: int, grid_size: int) -> Dict:
+    """Reduce per-shard season frames into one global replay timeline
+    (frame i = world state after season base_generation+i+1)."""
+    n = max((len(s.get("frames", [])) for s in shard_outputs), default=0)
+    frames = []
+    for i in range(n):
+        merged, seen = [], set()
+        for s in shard_outputs:
+            fr = s.get("frames", [])
+            if i < len(fr):
+                for row in fr[i]:
+                    if row[0] not in seen:
+                        seen.add(row[0])
+                        merged.append(row)
+        frames.append(merged)
+    return {"grid": grid_size, "start_generation": base_generation, "frames": frames}
+
+
 def _infer_activity(stats: Dict) -> str:
     """Fallback for snapshots saved before per-season activity tracking:
     infer the dominant activity from lifetime counters (a puzzle win

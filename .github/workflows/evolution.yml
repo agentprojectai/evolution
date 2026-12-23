@@ -9,7 +9,7 @@ name: "Evolution World — 20 parallel shards, one world"
 #   The aggregator (a pure *reduction*, not a simulator) then merges the 20
 #   artifacts once: global selection + one migration breeding. It never
 #   re-runs the simulation — the 20 VMs are never brute-forced into one CPU.
-#   Blocks are triggered manually, by push to arena/**, or by the 6-hour cron.
+#   Blocks are triggered manually, by push to arena/**, or by the hourly cron.
 
 on:
   # Pushes to this research branch also evolve the world (push-triggered runs
@@ -28,14 +28,15 @@ on:
       generations_per_shard:
         description: "BLOCK SIZE: silent seasons each shard VM evolves before reporting back once"
         required: true
-        default: "40"
+        default: "12"
       seed:
         description: "World seed (blank = use committed config seed)"
         required: false
         default: ""
   schedule:
-    # Every 6 hours on the default branch. Keeps the world evolving unattended.
-    - cron: "17 */6 * * *"
+    # Every hour on the default branch (12-season blocks): the website replays
+    # each block season-by-season, so hourly reporting feels continuous.
+    - cron: "23 * * * *"
 
 permissions:
   contents: write
@@ -63,7 +64,7 @@ jobs:
       # until the single artifact upload below.
       - name: Evolve island shard ${{ matrix.shard }} (silent block)
         run: |
-          GEN="${{ inputs.generations_per_shard || '40' }}"
+          GEN="${{ inputs.generations_per_shard || '12' }}"
           SEEDARG=""
           if [ -n "${{ inputs.seed }}" ]; then SEEDARG="--seed ${{ inputs.seed }}"; fi
           python3 scripts/run_shard.py --shard ${{ matrix.shard }} --shards 20 \
