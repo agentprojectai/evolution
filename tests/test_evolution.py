@@ -179,5 +179,45 @@ class TinyBrainTests(unittest.TestCase):
         self.assertIsNotNone(world.brain_champion)
         self.assertIn("vocab_size", world.brain_champion)
 
+
+class ArchSearchTests(unittest.TestCase):
+    def _toy(self):
+        from evolution.tiny_brain import build_vocab, encode, tokenize
+        seqs = [tokenize("the cat sat on the mat and the dog sat on the floor"),
+                tokenize("the cat sat on the mat and the bird sat on the tree")]
+        vocab = build_vocab(seqs, 60)
+        idx = {t: i for i, t in enumerate(vocab)}
+        return vocab, [encode(s, idx) for s in seqs]
+
+    def test_every_mixer_learns(self):
+        from evolution.arch_brain import MIXERS, ArchBrain
+        vocab, ids = self._toy()
+        for mixer in MIXERS:
+            arch = {"mixer": mixer, "layers": 1, "context": 4, "hidden": 16,
+                    "embed": 6, "decay": 0.7, "lr": 0.08, "seed": 5}
+            brain = ArchBrain(vocab, arch)
+            before = brain.evaluate(ids, max_positions=200)
+            brain.train([(s, 1.0) for s in ids], 120)
+            after = brain.evaluate(ids, max_positions=200)
+            self.assertGreater(after, before, mixer)
+
+    def test_arch_mutation_bounds(self):
+        from evolution.arch_brain import MIXERS, crossover_arch, mutate_arch, random_arch
+        rng = random.Random(9)
+        a = mutate_arch(random_arch(rng), rng)
+        self.assertIn(a["mixer"], MIXERS)
+        self.assertTrue(1 <= a["context"] <= 8)
+        self.assertTrue(4 <= a["hidden"] <= 64)
+        child = crossover_arch(a, random_arch(rng), rng)
+        self.assertEqual(set(child), set(a))
+
+    def test_short_search_finds_something(self):
+        from evolution.arch_search import run_search
+        result = run_search(population=6, generations=2, steps=25, seed=3, eval_positions=120)
+        self.assertEqual(len(result["history"]), 2)
+        self.assertIn(result["best_arch"]["mixer"],
+                      ["window", "pool", "decay", "gated", "conv"])
+        self.assertIn("baseline_accuracy", result["history"][0])
+
 if __name__ == "__main__":
     unittest.main()

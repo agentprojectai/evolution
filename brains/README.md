@@ -17,3 +17,10 @@ No dependencies beyond the Python standard library. Honest scale: this is a
 toy-sized language model (vocabulary ≈200 symbols, ≈12k parameters) — it
 learns the *patterns* of the seed corpora, not general English/code. It grows
 as the corpus and the evolved architecture grow.
+
+## Evolved-architecture brain (`arch_*`)
+`arch_brain.json` + `arch_phone_brain.py` come from
+`scripts/run_arch_search.py`: evolutionary search over LM wirings (context
+mixers, residual depth, widths), winner retrained and exported the same way.
+`architectures/best_architecture.json` records the winning blueprint and its
+search history vs. the fixed baseline.

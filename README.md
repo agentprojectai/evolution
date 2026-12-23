@@ -148,6 +148,21 @@ toy language model, not a phone ChatGPT. It grows with (a) bigger/better
 corpora dropped into `corpus/`, (b) memory/planning genes widening context and
 hidden layers, and (c) language-tagged streams + quantization on the roadmap.
 
+### Architecture leaps: evolving the wiring itself
+`TinyBrain` is one fixed design. `evolution/arch_brain.py` + `arch_search.py`
+evolve the *wiring*: context mixer (`window` concat · `pool` attention-pool ·
+`decay` recurrent-decay summary · `gated` GLU-style window · `conv` weight-shared
+convolution), head depth with residual connection, context length, widths,
+decay and learning rate. A population of wirings is trained on the same
+streams and selected by held-out accuracy per parameter, against a fixed
+window-MLP baseline that always competes. `python3 scripts/run_arch_search.py`
+writes the winning blueprint to `architectures/best_architecture.json` and
+retrains it into `brains/arch_brain.json` + `brains/arch_phone_brain.py`.
+Honest framing: the block families are human-designed (like nature's chemistry);
+evolution discovers the combination, sizing and hyperparameters — the leap is
+searched, not drawn. Whether a discovered wiring beats the baseline at toy
+scale is reported in the JSON's history, every run.
+
 ## 🗂️ Map of the repo
 ```
 evolution/
@@ -156,6 +171,7 @@ evolution/
   tasks.py        prediction / arithmetic / maze solvers (genome-gated, step-billed)
   code_solver.py  programming primitives, GP search, hidden-test grading, champion code
   tiny_brain.py   trainable tiny neural LM whose architecture is decoded from the genome
+  arch_brain.py   wiring-variable LM (mixers/depth are genes) + arch_search.py (evolution of wirings)
   report.py       world/dashboard/docs snapshots (+ champion .py exports)
 dashboard/        observer UI (canvas world, inspector, charts, code gallery)
 server.py         live observer + stepper (stdlib only)
