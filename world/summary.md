@@ -1,13 +1,13 @@
-# Evolution world — generation 340
+# Evolution world — generation 352
 
-- Generated: 2026-12-23T12:06:08.779794+00:00
+- Generated: 2026-12-23T12:11:41.807416+00:00
 - pop: 290
-- avg_intelligence: 0.6237
-- max_intelligence: 0.7554
-- avg_efficiency: 0.9573
-- avg_energy: 139.0
+- avg_intelligence: 0.6208
+- max_intelligence: 0.7229
+- avg_efficiency: 0.957
+- avg_energy: 140.5
 - max_stage: 5
-- stage distribution: [0, 0, 0, 16, 257, 17, 0]
+- stage distribution: [0, 0, 0, 14, 267, 9, 0]
 - champion code solutions: 6
   - `sum_list` (gen 72, org #5188, 45 evaluations)
   - `count_even` (gen 73, org #5188, 45 evaluations)
