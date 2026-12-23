@@ -118,6 +118,11 @@ class CloudflareHostingTests(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         wrangler = open(os.path.join(root, "wrangler.toml")).read()
         self.assertIn('pages_build_output_dir = "./docs"', wrangler)
+        # Workers Builds path (`wrangler deploy`): worker entry + assets dir
+        self.assertIn('main = "worker.js"', wrangler)
+        self.assertIn('directory = "./docs"', wrangler)
+        self.assertIn('binding = "ASSETS"', wrangler)
+        self.assertTrue(os.path.exists(os.path.join(root, "worker.js")))
         self.assertTrue(os.path.exists(os.path.join(root, "docs", "index.html")))
 
     def test_headers_make_snapshot_nocache(self):

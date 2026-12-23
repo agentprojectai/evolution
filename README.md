@@ -36,13 +36,17 @@ The dashboard is the “person looking from outside” view onto one real simula
 
 No server? `docs/` contains a static snapshot dashboard showing the last committed world state.
 
-**Cloudflare Pages (auto-detected):** this repo carries a `wrangler.toml` at its root
-(`pages_build_output_dir = "./docs"`, `docs/_headers` makes `dashboard_data.json` uncacheable so
-polls are always fresh). Connect the repo in Cloudflare (**Workers & Pages → Create → Pages →
-Connect to Git**) and it picks the file up by itself — framework preset *None*, build command empty,
-output directory `docs` already filled in. Deploys then follow every aggregator commit on the
-branch automatically. (A Worker isn't needed: the page is static files + 10 s polling —
-paused while the tab is hidden, and it remembers which data URL worked so it never probes.)
+**Cloudflare (auto-detected, either project type):** the root `wrangler.toml` is dual-mode —
+`pages_build_output_dir = "./docs"` for Pages projects, plus `main = "worker.js"` with
+`[assets] directory = "./docs"` for Workers Builds (whose default deploy command is plain
+`wrangler deploy`; worker.js just serves the assets). `docs/_headers` makes `dashboard_data.json`
+uncacheable so polls are always fresh. Connect the repo in Cloudflare (**Workers & Pages → Create →
+Connect to Git**), set the production branch to `arena/999bf2de-evolution` (or merge PR #1 and use
+`main`), and accept the defaults — no framework preset, no build command, no dependencies.
+⚠️ A Pages-only config fails under `wrangler deploy` with “Could not detect a directory containing
+static files” — that's exactly why both keys are present. Deploys then follow every aggregator
+commit automatically. The page polls every 10 s — paused while the tab is hidden, and it remembers
+which data URL worked so it never probes.
 
 **GitHub Pages alternative** (fallback; the sandbox API token lacks the `pages` permission so this
 one is manual): **Settings → Pages → Deploy from a branch → `arena/999bf2de-evolution` `/docs`** →
