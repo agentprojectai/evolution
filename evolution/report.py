@@ -66,7 +66,7 @@ def write_snapshot(root: str, state: Dict) -> Dict:
     # GitHub Pages snapshot (only if the repo owner enables Pages on /docs)
     os.makedirs(docs_dir, exist_ok=True)
     dash_src = os.path.join(root, "dashboard")
-    for name in ("index.html", "app.js", "style.css"):
+    for name in ("index.html", "app.js", "style.css", "_headers"):
         src = os.path.join(dash_src, name)
         if os.path.exists(src):
             shutil.copyfile(src, os.path.join(docs_dir, name))

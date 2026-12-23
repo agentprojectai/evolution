@@ -1,0 +1,16 @@
+# Cloudflare Pages auto-configuration.
+#
+# When you connect this GitHub repository in the Cloudflare dashboard
+# (Workers & Pages -> Create -> Pages -> Connect to Git), Cloudflare reads
+# this file and gets everything it needs — no build settings to hunt for:
+#   * project name: evolution
+#   * output directory: ./docs  (the committed dashboard snapshot the
+#     20-VM GitHub Actions aggregator refreshes after every block)
+# Build command: empty (pure static files, nothing to compile).
+#
+# The hosted page (docs/index.html) polls dashboard_data.json every 10 s
+# while the tab is visible, so the world appears to move live even though
+# it is just static files + the sandbox state committed by Actions.
+name = "evolution"
+compatibility_date = "2025-06-01"
+pages_build_output_dir = "./docs"

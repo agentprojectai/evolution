@@ -2,9 +2,14 @@
 """One GitHub-Actions VM = one island shard of the single world.
 
 Loads the committed world state, takes its deterministic 1-of-N slice of the
-population (by organism id), evolves that island independently for a few
-seasons, and writes a shard artifact.  The aggregator job later merges all
-20 islands back into ONE world with global selection + migration breeding.
+population (by organism id), evolves that island independently for a whole
+BLOCK of seasons in complete silence (this script makes no network calls at
+all), and writes ONE shard artifact at block end.  The aggregator later
+merges all 20 islands back into ONE world with a single reduction
+(global selection + migration breeding) — it does not re-simulate anything.
+
+Communication budget per VM per block: exactly 2 touches (checkout in,
+artifact out).  Nothing in between.
 
 Usage:
   python3 scripts/run_shard.py --shard 3 --shards 20 --generations 8 --out shard_results/shard-03.json
@@ -18,7 +23,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shard", type=int, required=True)
     ap.add_argument("--shards", type=int, default=20)
-    ap.add_argument("--generations", type=int, default=8)
+    ap.add_argument("--generations", type=int, default=40,
+                    help="block size: seasons to evolve in silence before reporting back")
+    ap.add_argument("--time-budget-seconds", type=int, default=0,
+                    help="optional: stop the block after this many seconds (0 = fixed seasons)")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--state", default="world/world_state.json")
     ap.add_argument("--out", required=True)
@@ -46,7 +54,14 @@ def main():
     world.config["carrying_capacity"] = max(12, math.ceil(cfg["carrying_capacity"] / args.shards))
     world.config["min_population_guard"] = max(6, math.ceil(cfg["min_population_guard"] / args.shards))
     print(f"Shard {args.shard}/{args.shards}: {len(mine)} organisms, evolving {args.generations} seasons from gen {start_gen}...")
-    rows = world.run_generations(args.generations)
+    if args.time_budget_seconds and args.time_budget_seconds > 0:
+        import time as _time
+        rows = []
+        _t0 = _time.time()
+        while _time.time() - _t0 < args.time_budget_seconds:
+            rows.append(world.run_season())
+    else:
+        rows = world.run_generations(args.generations)
     for r in rows:
         print(f"  shard{args.shard} local-season gen~{r.get('gen')} pop={r.get('pop')} "
               f"intel={r.get('avg_intelligence')} births={r.get('births')} starved={r.get('starved')}")

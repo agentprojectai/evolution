@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Aggregator: merge the 20 island shards back into ONE world.
+"""Aggregator = REDUCE step: merge the 20 island shards back into ONE world.
+
+This job never simulates seasons (that already happened, in parallel and in
+silence, on the 20 shard VMs).  It only pools the uploaded artifacts, applies
+global selection, breeds one migration generation, and writes the state.
 
 Pool every survivor, run global selection (fitness = energy + intelligence
 premium × efficiency, with a diversity reserve), breed a migration generation

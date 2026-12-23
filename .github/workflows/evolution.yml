@@ -1,17 +1,15 @@
 name: "Evolution World — 20 parallel shards, one world"
 
-# HOW THIS RUNS
-#   * 20 GitHub-hosted VMs run simultaneously (matrix, max-parallel: 20).
-#     Each VM evolves one island slice of the single shared population for a
-#     few seasons and uploads its survivors as an artifact.
-#   * One aggregator VM then downloads all 20 shards, merges them into ONE
-#     world (global selection + migration breeding), writes the new committed
-#     world state (world/, docs/ dashboard snapshot, champion code) and pushes
-#     it back to the branch with the workflow token.
-#   * Pushes made with GITHUB_TOKEN do not retrigger workflows, so this never
-#     loops.  Trigger manually (Actions tab -> Run workflow) or on the cron
-#     schedule below (schedules only run from the default branch, i.e. after
-#     this code is merged to main).
+# COMMUNICATION PROTOCOL (deliberately coarse — no chatty VMs)
+#   A "block" is the unit of work. Exactly two touches happen per VM per block:
+#     touch 1: shard VM checks out the committed world state (its island slice)
+#     ... silence: the VM evolves its island for a whole block of seasons with
+#                  ZERO communication — no shared DB, no polling, no per-generation sync
+#     touch 2: shard VM uploads ONE artifact with all its survivors at block end
+#   The aggregator (a pure *reduction*, not a simulator) then merges the 20
+#   artifacts once: global selection + one migration breeding. It never
+#   re-runs the simulation — the 20 VMs are never brute-forced into one CPU.
+#   Blocks are triggered manually, by push to arena/**, or by the 6-hour cron.
 
 on:
   # Pushes to this research branch also evolve the world (push-triggered runs
@@ -28,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       generations_per_shard:
-        description: "Seasons each shard VM evolves its island"
+        description: "BLOCK SIZE: silent seasons each shard VM evolves before reporting back once"
         required: true
-        default: "8"
+        default: "40"
       seed:
         description: "World seed (blank = use committed config seed)"
         required: false
@@ -61,9 +59,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Evolve island shard ${{ matrix.shard }}
+      # No network calls in this step: the shard works in total silence
+      # until the single artifact upload below.
+      - name: Evolve island shard ${{ matrix.shard }} (silent block)
         run: |
-          GEN="${{ inputs.generations_per_shard || '6' }}"
+          GEN="${{ inputs.generations_per_shard || '40' }}"
           SEEDARG=""
           if [ -n "${{ inputs.seed }}" ]; then SEEDARG="--seed ${{ inputs.seed }}"; fi
           python3 scripts/run_shard.py --shard ${{ matrix.shard }} --shards 20 \

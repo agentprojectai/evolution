@@ -12,9 +12,10 @@ const SURVIVAL_GENES = new Set(["metabolism", "robustness", "fertility", "curios
 const GENE_ORDER = ["perception", "learning", "memory", "planning", "abstraction", "language",
   "code", "tool_use", "metabolism", "sociality", "curiosity", "robustness", "fertility"];
 const SPEEDS = [1700, 950, 480, 200];
-const POLL_MS = 6000;
+const POLL_MS = 10000;
 
 let DATA = null, LIVE = false, lastFetchAt = 0, lastGen = -1;
+let WORKING_SRC = null;  // remembered data URL — one probe, then straight to it
 let selectedId = null, highlightStage = -1, colorMode = "stage";
 let playing = false, playTimer = null;
 let ANIM = null;              // {t0, dur, from:Map(id->{x,y})}
@@ -53,9 +54,15 @@ document.querySelectorAll(".color-tile").forEach(t =>
 
 /* ------------------------------------------------------------------ polling */
 async function fetchData() {
-  const tries = LIVE
-    ? ["/api/state"]
+  // On Cloudflare Pages (*.pages.dev / *.workers.dev) there is no /api —
+  // go straight to the static snapshot.  Locally (localhost / preview
+  // sandbox host) the live server API answers first.
+  const host = location.hostname || "";
+  const onCloudflare = host.endsWith("pages.dev") || host.endsWith("workers.dev");
+  const ordered = onCloudflare
+    ? ["dashboard_data.json", "../world/dashboard_data.json", "world/dashboard_data.json"]
     : ["/api/state", "dashboard_data.json", "world/dashboard_data.json", "../world/dashboard_data.json"];
+  const tries = WORKING_SRC ? [WORKING_SRC, ...ordered] : ordered;
   for (const base of tries) {
     try {
       const sep = base.includes("?") ? "&" : "?";
@@ -63,6 +70,7 @@ async function fetchData() {
       if (r.ok) {
         const fresh = await r.json();
         if (!fresh || !Array.isArray(fresh.organisms)) continue;
+        WORKING_SRC = base;              // remember: zero probing next poll
         LIVE = base.startsWith("/api");
         return fresh;
       }
@@ -72,6 +80,7 @@ async function fetchData() {
 }
 
 async function pollOnce() {
+  if (document.hidden) return;           // tab hidden -> total silence
   const fresh = await fetchData();
   if (!fresh) {
     $("liveDot").classList.remove("on");

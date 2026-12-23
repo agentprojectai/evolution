@@ -35,20 +35,30 @@ The dashboard is the “person looking from outside” view onto one real simula
   organisms, saved when they pass hidden tests.
 
 No server? `docs/` contains a static snapshot dashboard showing the last committed world state.
-To host it on **GitHub Pages** (one-time, ~20 seconds — the API token in this sandbox lacks the
-`pages` permission, hence manual): repo **Settings → Pages → Build and deployment → Deploy from a
-branch → branch `arena/999bf2de-evolution`, folder `/docs`** (after merging to `main`, switch the
-source to `main`). The page then lives at `https://agentprojectai.github.io/evolution/` and
-**polls `dashboard_data.json` every 6 s**, animating each new snapshot the 20-VM aggregator commits.
+
+**Cloudflare Pages (auto-detected):** this repo carries a `wrangler.toml` at its root
+(`pages_build_output_dir = "./docs"`, `docs/_headers` makes `dashboard_data.json` uncacheable so
+polls are always fresh). Connect the repo in Cloudflare (**Workers & Pages → Create → Pages →
+Connect to Git**) and it picks the file up by itself — framework preset *None*, build command empty,
+output directory `docs` already filled in. Deploys then follow every aggregator commit on the
+branch automatically. (A Worker isn't needed: the page is static files + 10 s polling —
+paused while the tab is hidden, and it remembers which data URL worked so it never probes.)
+
+**GitHub Pages alternative** (fallback; the sandbox API token lacks the `pages` permission so this
+one is manual): **Settings → Pages → Deploy from a branch → `arena/999bf2de-evolution` `/docs`** →
+`https://agentprojectai.github.io/evolution/` (after merging to `main`, switch source to `main`).
 
 ## ☁️ Running entirely in GitHub Actions — all 20 VMs at once
 
 `.github/workflows/evolution.yml` implements exactly that:
 
-1. **20 parallel shard jobs** (`ubuntu-latest`, `max-parallel: 20`). Each VM loads the committed
-   one-world state, takes its deterministic 1-of-20 slice of the population, evolves that island
-   independently for N seasons, and uploads its survivors as an artifact.
-2. **One aggregator job** downloads all 20 shards, pools every survivor, applies *global*
+1. **20 parallel shard jobs** (`ubuntu-latest`, `max-parallel: 20`) — the matrix technique: the
+   population is partitioned by organism id into 20 island slices. **Communication is exactly two
+   touches per VM per block**: checkout the committed state, then silence while the VM evolves its
+   island for a whole block (default 40 seasons; overridable, or `--time-budget-seconds`), then ONE
+   artifact upload. No shared database, no polling, no per-generation sync — VMs never talk to each
+   other, and nobody brute-forces them into a single CPU. (_Reduce_, below, is the only meeting point.)
+2. **One aggregator job — a pure reduction, it simulates nothing** — downloads all 20 shards, pools every survivor, applies *global*
    selection (seasonal energy gain + intelligence premium × efficiency, with a diversity reserve),
    breeds a migration generation that mixes the islands, collapses the 20 parallel timelines into
    one global history, deduplicates champion code, writes fresh snapshots to `world/` + `docs/`,

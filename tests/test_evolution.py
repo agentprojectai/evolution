@@ -112,5 +112,19 @@ class WorldTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+
+class CloudflareHostingTests(unittest.TestCase):
+    def test_wrangler_points_at_docs(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        wrangler = open(os.path.join(root, "wrangler.toml")).read()
+        self.assertIn('pages_build_output_dir = "./docs"', wrangler)
+        self.assertTrue(os.path.exists(os.path.join(root, "docs", "index.html")))
+
+    def test_headers_make_snapshot_nocache(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        headers = open(os.path.join(root, "dashboard", "_headers")).read()
+        self.assertIn("/dashboard_data.json", headers)
+        self.assertIn("no-cache", headers)
+
 if __name__ == "__main__":
     unittest.main()
