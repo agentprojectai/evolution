@@ -11,6 +11,21 @@ from typing import Dict, List
 from . import genome as G
 
 
+def _infer_activity(stats: Dict) -> str:
+    """Fallback for snapshots saved before per-season activity tracking:
+    infer the dominant activity from lifetime counters (a puzzle win
+    counts as roughly three meals' worth of activity)."""
+    if stats.get("code_ok", 0) > 0:
+        return "coding"
+    scores = {
+        "foraging": stats.get("food", 0),
+        "pattern": stats.get("tasks_won", 0) * 3,
+        "sharing": stats.get("social", 0),
+    }
+    best = max(scores, key=lambda k: scores[k])
+    return best if scores[best] > 0 else "resting"
+
+
 def build_dashboard_data(state: Dict) -> Dict:
     orgs = []
     for o in state.get("organisms", []):
@@ -23,6 +38,7 @@ def build_dashboard_data(state: Dict) -> Dict:
             "genome": {k: round(float(o["genome"].get(k, 0.0)), 4) for k in G.GENES},
             "intelligence": round(d["intelligence"], 4),
             "stage": d["stage"], "stage_name": d["stage_name"],
+            "activity": o.get("activity") or _infer_activity(o.get("stats", {})),
             "stats": o.get("stats", {}),
         })
     stage_counts = [0] * 7

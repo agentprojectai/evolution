@@ -233,5 +233,19 @@ class GuardrailTests(unittest.TestCase):
         f_over = world.fitness(org)
         self.assertLess(f_over, f_clean - 20.0)
 
+    def test_organisms_report_activity(self):
+        from evolution.report import build_dashboard_data
+        cfg = load_config()
+        cfg["initial_population"] = 40
+        cfg["grid_size"] = 20
+        world = World(cfg, seed=81)
+        world.run_generations(4)
+        allowed = {"foraging", "pattern", "arithmetic", "maze", "coding", "sharing", "resting"}
+        acts = {o.get("activity") for o in world.organisms}
+        self.assertTrue(acts <= allowed)
+        self.assertTrue(all(acts))
+        data = build_dashboard_data(world.to_state())
+        self.assertTrue(all(o.get("activity") in allowed for o in data["organisms"]))
+
 if __name__ == "__main__":
     unittest.main()
