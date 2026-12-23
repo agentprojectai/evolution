@@ -10,6 +10,21 @@ with no teacher and no training from outside. Nothing in here is a chatbot or
 a language model; every ability below is a body trait that evolution had to
 build from nothing.
 
+## v2 — current direction (evolved blueprint, lifetime learning, phone freeze)
+
+The goal was reconsidered in human terms: a coding agent for a small
+smartphone that is **evolved like humans** — evolution builds a baby-brain
+*blueprint* (architecture only, no knowledge), a *lifetime* gathers the
+information (patterns, invented language, learned procedures wired in as
+memory, neurons growing/pruning under an energy budget), and a population
+interacting in one sandbox builds *culture* (shared words and tested
+programs). The 20 GitHub VMs accelerate the evolution in silent blocks; the
+resulting model is then **frozen** to one small JSON and run standalone on
+the phone (`evolution_v2/phone.py`). Full design + kill-gates:
+**[V2_DESIGN.md](V2_DESIGN.md)**. Run it: `python3 scripts/run_v2_local.py
+--reset --generations 20 --export phone_model.json`. Everything below
+describes the **v1 archive** (frozen at generation 316+, untouched by v2).
+
 ## How a creature works
 
 - **Genes (13 dials):** perception, learning, memory, planning, abstraction,

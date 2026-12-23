@@ -1,0 +1,389 @@
+"""Layer 2 — a lifetime brain developed from a blueprint.
+
+The blueprint (blueprint.py) supplies only architecture: context sizes,
+capacities, learning rates. Everything in here is LEARNED during one life:
+
+  * pattern memory  — exact transition counts + optional delta (difference)
+                      generaliser for numeric patterns,
+  * lexicon         — invented signals bound to meanings by experience,
+  * procedures      — programs (sequences of tool operations) learned by
+                      practice or copied from a teacher/culture, stored and
+                      executed on new inputs.
+
+Neuron count is not fixed: storing a new pattern context, word, or
+procedure step ALLOCATES neurons (up to the blueprint's evolvable budget,
+evicting oldest memories beyond it); idle seasons PRUNE. Every use costs
+activations, which the sandbox bills as energy — the same currency a phone
+would pay in time/battery. `freeze()` exports blueprint + learned memory
+as one small JSON for the phone runtime (phone.py).
+"""
+from __future__ import annotations
+import random
+from typing import Dict, List, Optional, Tuple
+
+# Tool operations are environment physics (like Python builtins), NOT a
+# blueprint or a learned program. A program = a learned sequence of these.
+OPS = [
+    # list -> list
+    "filter_pos", "filter_even", "map_sq", "map_abs", "map_double",
+    "map_add1", "reverse",
+    # list -> int
+    "sum", "len", "max", "min", "first", "last", "count_pos", "count_even",
+    # int -> int
+    "double", "inc", "sq", "neg", "abs_int",
+]
+BASE_NEURONS = 8
+
+
+def execute_ops(ops: List[str], x) -> Tuple[object, int, bool]:
+    """Run a learned procedure (left-to-right pipeline) on input x.
+
+    Returns (value, steps_used, ok). Shared semantics with phone.py —
+    keep the two in sync; tests compare them on every task."""
+    v = x
+    steps = 0
+    for op in ops:
+        steps += 1
+        try:
+            if isinstance(v, list):
+                if op == "filter_pos": v = [t for t in v if t > 0]
+                elif op == "filter_even": v = [t for t in v if t % 2 == 0]
+                elif op == "map_sq": v = [t * t for t in v]
+                elif op == "map_abs": v = [abs(t) for t in v]
+                elif op == "map_double": v = [2 * t for t in v]
+                elif op == "map_add1": v = [t + 1 for t in v]
+                elif op == "reverse": v = list(reversed(v))
+                elif op == "sum": v = sum(v)
+                elif op == "len": v = len(v)
+                elif op == "max": v = max(v) if v else 0
+                elif op == "min": v = min(v) if v else 0
+                elif op == "first": v = v[0] if v else 0
+                elif op == "last": v = v[-1] if v else 0
+                elif op == "count_pos": v = sum(1 for t in v if t > 0)
+                elif op == "count_even": v = sum(1 for t in v if t % 2 == 0)
+                else: return None, steps, False
+            elif isinstance(v, int):
+                if op == "double": v = 2 * v
+                elif op == "inc": v = v + 1
+                elif op == "sq": v = v * v
+                elif op == "neg": v = -v
+                elif op == "abs_int": v = abs(v)
+                else: return None, steps, False
+            else:
+                return None, steps, False
+        except Exception:
+            return None, steps, False
+    return v, steps, True
+
+
+def _best_token(counter: Dict):
+    """Most frequent token; ties broken deterministically by repr."""
+    top = max(counter.values())
+    winners = [t for t, c in counter.items() if c == top]
+    return sorted(winners, key=lambda t: repr(t))[0]
+
+
+class Brain:
+    def __init__(self, blueprint: Dict, seed: int = 0):
+        self.blueprint = dict(blueprint)
+        self.rng = random.Random(seed)
+        self.pattern_exact: Dict[Tuple, Dict] = {}
+        self.pattern_delta: Dict[Tuple, Dict] = {}
+        self.meaning_to_signal: Dict[str, Tuple[int, ...]] = {}
+        self.signal_to_meaning: Dict[Tuple[int, ...], str] = {}
+        self.procedures: Dict[str, List[str]] = {}
+        self.activations = 0          # lifetime compute spent (energy proxy)
+        self.season_activations = 0
+        self.expert_wins = {"delta": 0, "exact": 0, "guess": 0}
+
+    # ------------------------------------------------------------- neurons
+    @property
+    def neurons(self) -> int:
+        return (BASE_NEURONS + len(self.pattern_exact) + len(self.pattern_delta)
+                + len(self.meaning_to_signal)
+                + sum(len(p) for p in self.procedures.values()))
+
+    def _can_grow(self) -> bool:
+        p = 0.2 + 0.8 * float(self.blueprint.get("plasticity", 0.5))
+        return self.rng.random() <= p
+
+    def _ensure_room(self, extra: int = 1) -> bool:
+        """Make room for `extra` new neurons within the blueprint budget,
+        evicting oldest pattern memories first, then oldest words."""
+        budget = int(self.blueprint["max_neurons"])
+        while self.neurons + extra > budget:
+            if self.pattern_exact:
+                self.pattern_exact.pop(next(iter(self.pattern_exact)))
+            elif self.pattern_delta:
+                self.pattern_delta.pop(next(iter(self.pattern_delta)))
+            elif self.meaning_to_signal:
+                m = next(iter(self.meaning_to_signal))
+                s = self.meaning_to_signal.pop(m)
+                self.signal_to_meaning.pop(s, None)
+            else:
+                return False
+        return True
+
+    def prune_idle(self) -> int:
+        """Disuse pruning (end of a winless/idle season): oldest pattern
+        contexts fade; the neuron count really falls."""
+        removed = 0
+        if self.pattern_exact:
+            n = max(1, int(len(self.pattern_exact) * 0.08))
+            for _ in range(min(n, len(self.pattern_exact))):
+                self.pattern_exact.pop(next(iter(self.pattern_exact)))
+                removed += 1
+        return removed
+
+    # -------------------------------------------------------------- patterns
+    def _store(self, table: Dict, ctx: Tuple, token) -> None:
+        if ctx not in table:
+            if not self._can_grow() or not self._ensure_room(1):
+                return
+            table[ctx] = {}
+        table[ctx][token] = table[ctx].get(token, 0) + 1
+
+    def observe_sequence(self, tokens: List) -> int:
+        """Wire in one experienced sequence. The blueprint's context size,
+        capacity, learn rate and generaliser decide WHAT can be stored;
+        the sequence itself is lifetime information."""
+        C = int(self.blueprint["pattern_context"])
+        cap = int(self.blueprint["pattern_capacity"])
+        lr = float(self.blueprint["learn_rate"])
+        generaliser = float(self.blueprint.get("numeric_generalizer", 0)) > 0.5
+        steps = 0
+        deltas = [tokens[i] - tokens[i - 1] for i in range(1, len(tokens))
+                  if isinstance(tokens[i], int) and isinstance(tokens[i - 1], int)]
+        all_int = len(deltas) == max(0, len(tokens) - 1)
+        for i in range(1, len(tokens)):
+            steps += 1
+            if self.rng.random() > lr:
+                continue
+            for L in range(1, C + 1):
+                if i >= L:
+                    self._store(self.pattern_exact, tuple(tokens[i - L:i]), tokens[i])
+            if generaliser and all_int and i >= 2:
+                # delta context: the L differences just before position i
+                for L in range(1, C + 1):
+                    if i - 1 >= L:
+                        ctx = tuple(deltas[i - 1 - L:i - 1])
+                        self._store(self.pattern_delta, ctx, deltas[i - 1])
+            if len(self.pattern_exact) + len(self.pattern_delta) > cap:
+                # capacity reached: fade oldest exact context
+                if self.pattern_exact:
+                    self.pattern_exact.pop(next(iter(self.pattern_exact)))
+        self.activations += steps
+        self.season_activations += steps
+        return steps
+
+    def predict_next(self, prefix: List) -> Tuple[object, str, int]:
+        """Predict the next token from LEARNED memory only. A newborn
+        (empty memory) can only guess — the blueprint alone knows nothing."""
+        self.activations += 1
+        self.season_activations += 1
+        if not prefix:
+            return 0, "guess", 1
+        C = int(self.blueprint["pattern_context"])
+        generaliser = float(self.blueprint.get("numeric_generalizer", 0)) > 0.5
+        if generaliser and len(prefix) >= 2 and all(isinstance(t, int) for t in prefix):
+            deltas = [prefix[i] - prefix[i - 1] for i in range(1, len(prefix))]
+            for L in range(min(C, len(deltas)), 0, -1):
+                ctx = tuple(deltas[-L:])
+                if ctx in self.pattern_delta:
+                    return prefix[-1] + _best_token(self.pattern_delta[ctx]), "delta", 1
+        for L in range(min(C, len(prefix)), 0, -1):
+            ctx = tuple(prefix[-L:])
+            if ctx in self.pattern_exact:
+                return _best_token(self.pattern_exact[ctx]), "exact", 1
+        return prefix[-1], "guess", 1
+
+    def note_result(self, expert: str, correct: bool) -> None:
+        if correct and expert in self.expert_wins:
+            self.expert_wins[expert] += 1
+
+    # -------------------------------------------------------------- language
+    def invent_signal(self) -> Tuple[int, ...]:
+        """Invent an arbitrary signal: blueprint supplies the alphabet and
+        slot count; the particular signal means nothing until associated."""
+        prims = int(self.blueprint["symbol_primitives"])
+        length = int(self.blueprint["signal_length"])
+        for _ in range(32):
+            sig = tuple(self.rng.randrange(prims) for _ in range(length))
+            if sig not in self.signal_to_meaning:
+                return sig
+        return tuple(self.rng.randrange(prims) for _ in range(length))
+
+    def associate_signal(self, signal: Tuple[int, ...], meaning: str) -> bool:
+        """Bind a heard/seen signal to a meaning (lifetime learning).
+        Growth-gated and capacity-bounded by the blueprint."""
+        signal = tuple(int(s) for s in signal)
+        if self.meaning_to_signal.get(meaning) == signal:
+            return False
+        if meaning not in self.meaning_to_signal:
+            if not self._can_grow() or not self._ensure_room(1):
+                return False
+            cap = int(self.blueprint["vocab_capacity"])
+            while len(self.meaning_to_signal) >= cap and self.meaning_to_signal:
+                m = next(iter(self.meaning_to_signal))
+                s = self.meaning_to_signal.pop(m)
+                self.signal_to_meaning.pop(s, None)
+        old = self.meaning_to_signal.get(meaning)
+        if old is not None:
+            self.signal_to_meaning.pop(old, None)
+        self.meaning_to_signal[meaning] = signal
+        self.signal_to_meaning[signal] = meaning
+        return True
+
+    def encode(self, meaning: str) -> Optional[Tuple[int, ...]]:
+        """Speak a meaning if it has been learned; otherwise stay silent
+        (the sandbox may let the agent invent one on the spot)."""
+        self.activations += 1
+        self.season_activations += 1
+        return self.meaning_to_signal.get(meaning)
+
+    def decode(self, signal: Tuple[int, ...]) -> Optional[str]:
+        self.activations += 1
+        self.season_activations += 1
+        return self.signal_to_meaning.get(tuple(int(s) for s in signal))
+
+    def learn_from_event(self, meaning: str, signal: Optional[Tuple[int, ...]] = None):
+        """Experience binds signal↔meaning. With no signal supplied the
+        agent invents one (first naming) and remembers it."""
+        self.activations += 1
+        self.season_activations += 1
+        if signal is None:
+            signal = self.meaning_to_signal.get(meaning) or self.invent_signal()
+        self.associate_signal(signal, meaning)
+        return signal
+
+    # ------------------------------------------------------------ procedures
+    def _score_ops(self, ops: List[str], examples) -> float:
+        total = 0.0
+        for x, expected in examples:
+            got, _s, ok = execute_ops(ops, x)
+            if not ok:
+                continue
+            if got == expected:
+                total += 1.0
+            elif isinstance(got, int) and isinstance(expected, int):
+                total += 0.5 * max(0.0, 1.0 - abs(got - expected) / (abs(expected) + 2.0))
+            elif isinstance(got, list) and isinstance(expected, list) and expected:
+                hit = sum(1 for a, b in zip(got, expected) if a == b)
+                total += 0.5 * hit / max(len(got), len(expected), 1)
+        return total / max(1, len(examples))
+
+    def _store_procedure(self, name: str, ops: List[str]) -> bool:
+        ops = list(ops)
+        if not ops or len(ops) > int(self.blueprint["procedure_steps"]):
+            return False
+        if self.procedures.get(name) == ops:
+            return False
+        if name not in self.procedures:
+            if not self._can_grow() or not self._ensure_room(len(ops)):
+                return False
+            cap = int(self.blueprint["procedure_capacity"])
+            while len(self.procedures) >= cap and self.procedures:
+                self.procedures.pop(next(iter(self.procedures)))
+        self.procedures[name] = ops
+        return True
+
+    def learn_procedure_from_demo(self, name: str, ops: List[str], examples=None) -> bool:
+        """Copy a teacher's/culture's procedure. Verified against examples
+        when given — copied code must actually work before it is kept."""
+        if examples is not None and self._score_ops(list(ops), examples) < 1.0:
+            return False
+        return self._store_procedure(name, list(ops))
+
+    def learn_procedure(self, name: str, examples) -> bool:
+        """Learn a procedure by lifetime practice: trial candidates are
+        scored on the given examples and mutated (the explore gene sizes
+        the practice budget). Only a perfect-on-examples program is kept.
+        The resulting program is a MEMORY — nothing about it was in the
+        blueprint beyond length/capacity limits."""
+        if name in self.procedures and self._score_ops(self.procedures[name], examples) >= 1.0:
+            return True
+        max_steps = int(self.blueprint["procedure_steps"])
+        explore = float(self.blueprint.get("explore", 0.3))
+        pop_n = min(64, int(10 + 54 * explore))
+        gens = int(8 + 10 * explore)
+        rng = self.rng
+
+        def rand_prog():
+            return [rng.choice(OPS) for _ in range(rng.randint(1, max_steps))]
+
+        pop = [[op] for op in OPS]  # try every single operation first
+        while len(pop) < pop_n:
+            pop.append(rand_prog())
+        best, best_score = None, -1.0
+        for _g in range(gens):
+            scored = []
+            for prog in pop:
+                s = self._score_ops(prog, examples)
+                self.activations += len(examples)
+                self.season_activations += len(examples)
+                scored.append((s, prog))
+                if s > best_score:
+                    best_score, best = s, prog
+            if best_score >= 1.0:
+                break
+            scored.sort(key=lambda t: -t[0])
+            elites = [p for _s, p in scored[:max(2, pop_n // 6)]]
+            pop = list(elites)
+            while len(pop) < pop_n:
+                parent = list(rng.choice(scored[:max(3, pop_n // 2)])[1])
+                r = rng.random()
+                if r < 0.45 and parent:  # mutate one op
+                    parent[rng.randrange(len(parent))] = rng.choice(OPS)
+                elif r < 0.75 and len(parent) < max_steps:  # insert
+                    parent.insert(rng.randrange(len(parent) + 1), rng.choice(OPS))
+                elif r < 0.9 and len(parent) > 1:  # delete
+                    parent.pop(rng.randrange(len(parent)))
+                else:  # swap two
+                    if len(parent) >= 2:
+                        i, j = rng.sample(range(len(parent)), 2)
+                        parent[i], parent[j] = parent[j], parent[i]
+                    else:
+                        parent = rand_prog()
+                pop.append(parent)
+        if best is not None and best_score >= 1.0:
+            return self._store_procedure(name, best)
+        return False
+
+    def execute_procedure(self, name: str, x):
+        ops = self.procedures.get(name)
+        if not ops:
+            return None, 0, False
+        v, steps, ok = execute_ops(ops, x)
+        self.activations += steps
+        self.season_activations += steps
+        return v, steps, ok
+
+    # ------------------------------------------------------------ freeze
+    def freeze(self) -> Dict:
+        """Export blueprint + learned memories as one phone-ready JSON."""
+        return {
+            "format": "v2-frozen/1",
+            "blueprint": dict(self.blueprint),
+            "pattern_exact": [[list(ctx), [[t, c] for t, c in ctr.items()]]
+                               for ctx, ctr in self.pattern_exact.items()],
+            "pattern_delta": [[list(ctx), [[t, c] for t, c in ctr.items()]]
+                               for ctx, ctr in self.pattern_delta.items()],
+            "lexicon": [[m, list(s)] for m, s in self.meaning_to_signal.items()],
+            "procedures": {k: list(v) for k, v in self.procedures.items()},
+            "stats": {"neurons": self.neurons,
+                      "activations": self.activations},
+        }
+
+    @classmethod
+    def thaw(cls, frozen: Dict, seed: int = 0) -> "Brain":
+        b = cls(frozen["blueprint"], seed=seed)
+        for ctx, ctr in frozen.get("pattern_exact", []):
+            b.pattern_exact[tuple(ctx)] = {t: int(c) for t, c in ctr}
+        for ctx, ctr in frozen.get("pattern_delta", []):
+            b.pattern_delta[tuple(ctx)] = {t: int(c) for t, c in ctr}
+        for meaning, signal in frozen.get("lexicon", []):
+            sig = tuple(int(s) for s in signal)
+            b.meaning_to_signal[meaning] = sig
+            b.signal_to_meaning[sig] = meaning
+        b.procedures = {k: list(v) for k, v in frozen.get("procedures", {}).items()}
+        return b
