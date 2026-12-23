@@ -1,0 +1,23 @@
+# Cloudflare auto-configuration — works for BOTH project types, with the
+# completely default build/deploy commands (no settings to hunt for):
+#
+#   * Workers Builds (runs `npx wrangler deploy`):
+#       main = "worker.js" + [assets] directory "./docs"
+#       -> deploys worker.js serving the static dashboard from docs/.
+#   * Pages (runs `npx wrangler pages deploy`):
+#       pages_build_output_dir = "./docs"
+#       -> uploads docs/ directly as a Pages site.
+#
+# Connect this repo in Cloudflare (Workers & Pages -> Create -> Connect to
+# Git) and pick production branch `arena/999bf2de-evolution` — or merge PR #1
+# and use `main`. No framework preset, no build command, no dependencies:
+# the dashboard is static files plus dashboard_data.json, which the 20-VM
+# GitHub Actions aggregator rewrites after every block; the page polls it.
+name = "evolution"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+pages_build_output_dir = "./docs"
+
+[assets]
+directory = "./docs"
+binding = "STATIC_ASSETS"
