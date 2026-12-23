@@ -45,6 +45,39 @@ build from nothing.
   (add `--reset` to restart life from absolute zero and watch intelligence
   climb from ~0.02).
 
+## Guardrails against overfitting and cheating
+
+Evolution is good at finding shortcuts, so the sandbox has explicit
+guardrails. Each one is enforced in code and covered by tests:
+
+1. **Fresh held-out tests for code (the big one).** Passing the fixed
+   practice/hidden cases is only the first gate. Before a program can become
+   a champion or earn the full reward, it must pass **two independently
+   generated batches of brand-new test inputs** (including empty,
+   single-element, all-equal and all-negative lists), 100% each. A program
+   that merely memorized or lucked into the fixed cases — the exact failure
+   mode of the deleted graph-brain experiment — is rejected, earns only a
+   small partial reward, and is counted in the creature's `code_rejected`
+   stat. No fixed test set is ever "the exam" twice.
+2. **Verification is billed.** The fresh-test evaluations cost the organism
+   energy like any other computation, so there is no free way to brute-force
+   a pass.
+3. **Puzzles change shape.** Sequence lengths (8–12 terms), maze sizes
+   (7–13), and arithmetic operand ranges are redrawn on every attempt and
+   widen as the population improves. There is no fixed puzzle form for a
+   lineage to specialize on.
+4. **A rising finish line.** Job difficulty follows the population's average
+   intelligence (curriculum tiers), so yesterday's trick stops paying.
+5. **No immortal specialists.** Every creature ages and dies regardless of
+   wealth, and selection always keeps a diversity reserve of unlike genomes.
+   One brittle lineage cannot lock the population in.
+6. **Champions must keep improving.** A saved champion program is only
+   replaced by a verified program found with fewer evaluations.
+
+These reduce overfitting risk; they do not eliminate it — at toy scale a
+lucky program can still occasionally slip through, which is exactly why the
+fresh batches are regenerated every time instead of trusted once.
+
 ## The 20-computer protocol
 
 GitHub Actions runs 20 machines at once. The population is split by organism

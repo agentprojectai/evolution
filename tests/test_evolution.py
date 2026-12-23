@@ -132,5 +132,62 @@ class CloudflareHostingTests(unittest.TestCase):
         self.assertIn("no-cache", headers)
 
 
+
+class GuardrailTests(unittest.TestCase):
+    def test_fresh_verification_passes_correct_programs(self):
+        from evolution.code_solver import verify_fresh
+        ok, frac, ev = verify_fresh(("sum_list", ("xs",)), "sum_list", random.Random(11))
+        self.assertTrue(ok)
+        self.assertEqual(frac, 1.0)
+        self.assertEqual(ev, 24)  # two independent batches of 12
+        ok2, _, _ = verify_fresh(("count_even", ("xs",)), "count_even", random.Random(12))
+        self.assertTrue(ok2)
+
+    def test_fresh_verification_rejects_wrong_programs(self):
+        from evolution.code_solver import verify_fresh
+        ok, frac, _ = verify_fresh(("len_xs",), "sum_list", random.Random(13))
+        self.assertFalse(ok)
+        self.assertLess(frac, 1.0)
+
+    def test_fresh_batches_are_new_each_seed(self):
+        from evolution.code_solver import fresh_inputs
+        a = fresh_inputs(random.Random(21))
+        b = fresh_inputs(random.Random(22))
+        self.assertNotEqual(a, b)
+        self.assertIn([], a)  # semantic edge case always present
+
+    def test_code_attempt_must_pass_fresh_tests(self):
+        from evolution.code_solver import attempt_code_task
+        genome = {k: 0.9 for k in G.GENES}
+        result = attempt_code_task(genome, "sum_list", random.Random(31))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["fresh_score"], 1.0)
+        self.assertGreaterEqual(result["evaluations"], 24)  # verification billed too
+
+    def test_maze_sizes_vary(self):
+        from evolution.tasks import make_maze
+        rng = random.Random(41)
+        sizes = {make_maze(rng)["size"] for _ in range(40)}
+        self.assertGreaterEqual(len(sizes), 3)
+
+    def test_sequence_shapes_vary(self):
+        from evolution.tasks import make_sequence_task
+        rng = random.Random(51)
+        tasks = [make_sequence_task(rng, 0.5) for _ in range(40)]
+        self.assertGreaterEqual(len({len(t["shown"]) for t in tasks}), 2)
+        for t in tasks:
+            self.assertEqual(len(t["answer"]), 3)
+
+    def test_arithmetic_ranges_widen_with_difficulty(self):
+        from evolution.tasks import make_arithmetic_task
+        lo = make_arithmetic_task(random.Random(61), 0.1)
+        self.assertLessEqual(max(lo["a"], lo["b"], lo["c"]), 9)
+        rng = random.Random(62)
+        hi_max = 0
+        for _ in range(300):
+            t = make_arithmetic_task(rng, 0.9)
+            hi_max = max(hi_max, t["a"], t["b"], t["c"])
+        self.assertGreater(hi_max, 19)
+
 if __name__ == "__main__":
     unittest.main()
