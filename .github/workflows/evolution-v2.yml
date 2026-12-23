@@ -19,8 +19,6 @@ on:
       - "scripts/run_v2_shard.py"
       - "scripts/merge_v2_shards.py"
       - "tests/test_v2.py"
-    paths-ignore:
-      - "v2_world/**"
   schedule:
     - cron: "37 * * * *"
   workflow_dispatch:
