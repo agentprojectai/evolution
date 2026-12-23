@@ -32,6 +32,9 @@ from .tasks import (curriculum_tier, make_arithmetic_task, make_maze,
                     make_sequence_task, sequence_score, solve_arithmetic,
                     solve_maze, solve_sequence)
 
+ACTIVITY_PRIORITY = ["coding", "maze", "arithmetic", "pattern", "sharing", "foraging", "resting"]
+
+
 DEFAULT_CONFIG = {
     "seed": 42, "grid_size": 48, "initial_population": 220,
     "carrying_capacity": 320, "merge_target_population": 290,
@@ -78,6 +81,7 @@ class World:
         self.archive = archive or []
         self.champions = champions or []
         self.resources: List[Dict] = []
+        self._act_counts = {}
         self.history: List[Dict] = []
         self.last_climate = "plenty"
         if organisms is None:
@@ -96,6 +100,24 @@ class World:
 
 
     # ------------------------------------------------------------------ util
+    def _bump_activity(self, org: Dict, kind: str) -> None:
+        """Record what this organism actually did this season (for the UI)."""
+        counts_all = getattr(self, "_act_counts", None)
+        if counts_all is None:
+            self._act_counts = counts_all = {}
+        counts = counts_all.setdefault(org["id"], {})
+        counts[kind] = counts.get(kind, 0) + 1
+
+    def _finalize_activity(self) -> None:
+        """Set each organism's headline activity = what it did most this
+        season (ties broken toward rarer, higher-value activities)."""
+        for o in self.organisms:
+            counts = getattr(self, "_act_counts", {}).get(o["id"], {})
+            if counts:
+                o["activity"] = max(counts, key=lambda k: (counts[k], -ACTIVITY_PRIORITY.index(k)))
+            else:
+                o["activity"] = "resting"
+
     def _newborn(self, x, y, genome_dict, parent=None, founder=False) -> Dict:
         return {
             "id": self.next_id if not founder else 0,
@@ -109,6 +131,7 @@ class World:
             "heading": [self.rng.randint(-1, 1), self.rng.randint(-1, 1)],
             "stats": fresh_stats(),
             "parent_id": parent["id"] if parent else None,
+            "activity": "resting",
         }
 
     def fitness(self, org: Dict) -> float:
@@ -241,6 +264,8 @@ class World:
                             org["energy"] -= 0.12 * d["cost_factor"]
                             org["stats"]["social"] += 1
                             o["stats"]["social"] += 1
+                            self._bump_activity(org, "sharing")
+                            self._bump_activity(o, "sharing")
                             break
                 # standing on a remembered spot with nothing there? forget it.
                 if target is not None and target == (org["x"], org["y"]):
@@ -293,6 +318,7 @@ class World:
                     else:
                         org["energy"] += r["value"]
                         org["stats"]["food"] += 1
+                        self._bump_activity(org, "foraging")
                         org["stats"]["rewards"] += r["value"]
                     break
                 # ----- bills: basal + thinking + sensing.  THESE kill the wasteful.
@@ -329,6 +355,7 @@ class World:
             # sequence prediction market
             if org["energy"] > 8:
                 task = make_sequence_task(rng, avg_intel)
+                self._bump_activity(org, "pattern")
                 pred, steps = solve_sequence(task["shown"], g, rng)
                 score = sequence_score(pred, task["answer"])
                 reward = cfg["sequence_reward"] * max(0.0, score - 0.20) / 0.80 * (0.75 + 0.22 * tier)  # pay for skill above baseline
@@ -343,6 +370,7 @@ class World:
             # arithmetic market (needs some planning to be worth entering)
             if tier >= 1 and org["energy"] > 8 and g.get("planning", 0) > 0.05:
                 task = make_arithmetic_task(rng, avg_intel)
+                self._bump_activity(org, "arithmetic")
                 got, steps = solve_arithmetic(task, g)
                 score = 1.0 if got == task["answer"] else 0.25
                 reward = cfg["arithmetic_reward"] * score * (0.8 + 0.2 * tier)
@@ -357,6 +385,7 @@ class World:
             # maze planning market
             if tier >= 1 and org["energy"] > 10 and (self.generation % 2 == 0 or g.get("planning", 0) > 0.3):
                 maze = make_maze(rng)
+                self._bump_activity(org, "maze")
                 score, steps = solve_maze(maze, g)
                 reward = cfg["maze_reward"] * score
                 cost = steps * cfg["think_cost_per_step"] * cf * 0.55
@@ -383,6 +412,7 @@ class World:
             fresh = [t for t in open_tasks if t not in solved_tasks]
             task_name = rng.choice(fresh if fresh and rng.random() < 0.8 else open_tasks)
             result = attempt_code_task(g, task_name, rng)
+            self._bump_activity(org, "coding")
             code_tried += 1
             org["stats"]["code_tried"] += 1
             cost = result["evaluations"] * cfg.get("code_eval_cost", 0.014) * G.derived(g)["cost_factor"] / (0.75 + g.get("tool_use", 0))
@@ -540,6 +570,7 @@ class World:
     def run_season(self) -> Dict:
         climate = self.rng.choice(self.config["climates"])
         self.last_climate = climate
+        self._act_counts = {}
         for o in self.organisms:
             o["energy"] = min(o["energy"], 230.0)
             o["_energy_start"] = o["energy"]
@@ -547,6 +578,7 @@ class World:
         forage = self._forage(climate)
         labour = self._labour()
         demo = self._select_and_breed()
+        self._finalize_activity()
         self.generation += 1
         row = self.stats_row(climate, {**forage, **labour, **demo})
         self.history.append(row)
@@ -612,6 +644,7 @@ class World:
         w.resources = copy.deepcopy(state.get("resources", []))
         w.history = copy.deepcopy(state.get("history", []))
         w.last_climate = "plenty"
+        w._act_counts = {}
         w.organisms = copy.deepcopy(organisms if organisms is not None else state.get("organisms", []))
         return w
 

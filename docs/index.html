@@ -3,125 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evolution Sandbox — watch intelligence evolve from single cells</title>
+<title>A living evolution sandbox</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="page">
+
+<header>
   <h1>A living evolution sandbox</h1>
-  <p class="lede">Tiny organisms with <b>zero intelligence</b> compete for energy in one world.
-     Thinking, sensing and moving all spend energy; earning more than you spend — especially on paid
-     cognitive work like <b>writing code</b> — is how genes for intelligence spread. Energy at zero means death.
-     This page <b>polls the world every few seconds</b> and animates whatever the sandbox is doing.</p>
-
-  <div class="pollbar">
-    <span id="liveDot" class="live-dot"></span>
-    <span id="pollStatus">connecting…</span>
-    <span class="poll-right" id="pollGen"></span>
+  <p class="sub">Creatures that started knowing nothing. Each icon shows what that creature is doing.</p>
+  <div class="chips">
+    <span class="chip">Generation <b id="chipGen">–</b></span>
+    <span class="chip" id="pollNote">loading…</span>
   </div>
+</header>
 
-  <section class="card plain">
-    <h2>Start here — in plain words</h2>
-    <ul class="plain-list">
-      <li>🫧 <b>Each dot is a creature.</b> This world started with 220 microscopic single cells that knew <b>nothing</b> — no senses, no memory, no thoughts.</li>
-      <li>🔋 <b>Energy is their food and money.</b> Moving, sensing and thinking all spend it. Run out and the creature dies — it can never think again. Earn a surplus and it can reproduce.</li>
-      <li>🎨 <b>Colour = how smart it has become.</b> Grey = reflex only · blue = remembers places · green = plans ahead · yellow = can write code · pink = top-level "agentic coder".</li>
-      <li>🧬 <b>One "generation" in the numbers = one season of life</b> — forage, work, survive or die, reproduce with small random changes ("mutations"). Smarter, cheaper-to-run creatures leave more children, so intelligence spreads by itself.</li>
-      <li>⏸️ <b>Why frozen?</b> The creatures live on 20 GitHub servers that work silently and only report back after a whole block. Until then this page shows the last reported moment — then everything jumps forward at once.</li>
-      <li>🛡️ <b>Anti-overfit guardrails.</b> Code only counts if it passes brand-new unseen tests generated on the spot — twice. Memorizing the practice cases earns nothing, puzzles change shape every time, and the check itself is billed to the creature in energy — repeat overfitting is taxed and pruned by selection.</li>
-    </ul>
-  </section>
-
+<section class="card">
+  <h2>What each creature is doing</h2>
   <canvas id="world" width="960" height="600"></canvas>
-  <p class="scene-hint">● food &nbsp; ● rich patch &nbsp; <span class="x">✕</span> toxin &nbsp;·&nbsp;
-     click an organism to inspect its genome · organism size grows with energy, glow = code-capable</p>
+  <div id="creatureInfo" class="hint">Tap a creature to see what it's up to.</div>
+  <div id="legend" class="legend"></div>
+  <div id="activityCounts" class="counts"></div>
+</section>
 
-  <h3 class="group-label">Highlight a cognition stage</h3>
-  <div class="tiles" id="stageTiles"></div>
-
-  <h3 class="group-label">Colour organisms by</h3>
-  <div class="tiles" id="colorTiles">
-    <button class="tile color-tile selected" data-mode="stage"><span class="swdot" style="background:#39d98a"></span>Stage</button>
-    <button class="tile color-tile" data-mode="lineage"><span class="swdot" style="background:#ff9de2"></span>Lineage</button>
-    <button class="tile color-tile" data-mode="intelligence"><span class="swdot" style="background:#4aa8ff"></span>Intelligence</button>
+<section class="cards3">
+  <div class="bigstat">
+    <div class="num" id="statStage">–</div>
+    <div class="lbl">Evolution stage (highest)</div>
+    <div class="sub2" id="statStageSub"></div>
   </div>
-
-  <div class="slider-row">
-    <label for="speed">Season speed</label>
-    <input id="speed" type="range" min="0" max="3" step="1" value="1">
-    <button id="btnPlay" class="action primary">▶ Run evolution</button>
+  <div class="bigstat">
+    <div class="num" id="statPop">–</div>
+    <div class="lbl">Alive now (survived)</div>
+    <div class="sub2" id="statPopSub"></div>
   </div>
-  <div class="slider-row">
-    <label for="dimBelow">Dim below intelligence</label>
-    <input id="dimBelow" type="range" min="0" max="90" step="5" value="0">
-    <span id="dimVal" class="dim-val">0.00</span>
+  <div class="bigstat">
+    <div class="num" id="statPruned">–</div>
+    <div class="lbl">Pruned last season</div>
+    <div class="sub2" id="statBornSub"></div>
   </div>
+</section>
 
-  <div class="btn-row">
-    <button id="btnStep" class="action">Step +1 season</button>
-    <button id="btnStep5" class="action">Step +5</button>
-    <button id="btnReset" class="action danger">Reset to single cells</button>
-    <button id="btnClearSel" class="action">Clear selection</button>
+<section class="card" id="controlsCard" hidden>
+  <h2>Live controls</h2>
+  <div class="row">
+    <button id="btnStep" type="button">Step 1 season</button>
+    <button id="btnStep10" type="button">Step 10 seasons</button>
+    <button id="btnReset" type="button">Reset to zero</button>
   </div>
-  <p class="keys">Keys: <kbd>Space</kbd> run/pause · <kbd>N</kbd> step · <kbd>1</kbd>–<kbd>7</kbd> highlight stage · <kbd>R</kbd> reset</p>
-  <p id="modeNote" class="mode-note"></p>
+  <p class="hint">Only appears when running locally with server.py.</p>
+</section>
 
-  <h3 class="group-label">The world right now</h3>
-  <div class="tiles stats">
-    <div class="tile stat"><b id="chipGen">–</b><span>generation</span></div>
-    <div class="tile stat"><b id="chipPop">–</b><span>population</span></div>
-    <div class="tile stat"><b id="chipIntel">–</b><span>avg intelligence</span></div>
-    <div class="tile stat"><b id="chipMaxIntel">–</b><span>smartest organism</span></div>
-    <div class="tile stat"><b id="chipEff">–</b><span>avg efficiency</span></div>
-    <div class="tile stat"><b id="chipStage">–</b><span>highest stage</span></div>
-  </div>
+<section class="card">
+  <h2>Code written by evolution 🏆</h2>
+  <div id="champions"><p class="hint">No creature has written working code yet.</p></div>
+</section>
 
-  <section class="card">
-    <h2>Cognition stages in the population</h2>
-    <div id="stages"></div>
-    <p class="hint">0 reflex cell → 1 associative learner → 2 remembering forager → 3 planner →
-       4 symbolic thinker → 5 linguistic / code-capable → 6 agentic coder.
-       Genesis is 100 % stage 0.</p>
-  </section>
+<footer>
+  <p>Energy is food and money: thinking costs energy, the wasteful starve, and only useful brains get passed on. The world evolves in silent blocks on 20 GitHub machines and reports back here between blocks.</p>
+</footer>
 
-  <section class="card">
-    <h2>Inspector — <span id="inspTitle">click an organism in the scene</span></h2>
-    <div id="inspector"><p class="hint">Nothing selected yet.</p></div>
-  </section>
-
-  <section class="card">
-    <h2>Evolution over time</h2>
-    <canvas id="chart" width="860" height="240"></canvas>
-    <p class="hint"><span class="sw intel"></span>avg intelligence <span class="sw maxintel"></span>max intelligence
-       <span class="sw eff"></span>avg efficiency <span class="sw pop"></span>population</p>
-  </section>
-
-  <section class="card">
-    <h2>Code written by evolution 🏆</h2>
-    <div id="champions"><p class="hint">No organism has passed a hidden-test coding task yet. The code market
-       opens only for stage ≥3 planners whose code/abstraction/language genes have evolved — and whose
-       program search is cheap enough not to bankrupt them.</p></div>
-  </section>
-
-
-  <section class="card">
-    <h2>Recent seasons</h2>
-    <div class="table-wrap">
-    <table id="historyTable">
-      <thead><tr><th>gen</th><th>climate</th><th>pop</th><th>avg intel</th><th>max stage</th><th>births</th><th>starved</th><th>code tried/ok</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-    <p class="hint">Climates are selective pressures: drought punishes inefficient metabolisms, toxin blooms punish
-       weak perception, hidden gardens punish weak memory, task festivals pay premium energy for thinking.
-       Fitness = this season's energy gain + intelligence premium × efficiency. Runs happen on
-       <b>20 GitHub Actions VMs in parallel</b>, merged into this one world after every run (see repo README).</p>
-  </section>
-
-  <footer>True evolutionary simulation in Python — spatial foraging + paid prediction/planning/arithmetic tasks +
-  genetic-programming code synthesis gated by evolved genes. This page only observes and (in live-server mode) steps it;
-  the evolution itself happens in the sandbox engine, locally or across the 20 Actions shards.</footer>
-</div>
 <script src="app.js"></script>
 </body>
 </html>
