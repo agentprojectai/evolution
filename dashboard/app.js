@@ -9,6 +9,14 @@ const STAGE_NAMES = ["0 · Reflex cell", "1 · Associative learner", "2 · Remem
 const STAGE_TILES = ["Reflex", "Associative", "Remembering", "Planner", "Symbolic", "Code-capable", "Agentic coder"];
 const STAGE_COLORS = ["#6e7f99", "#93a5bd", "#4aa8ff", "#3fb950", "#8ee06a", "#e3b341", "#ff9de2"];
 const SURVIVAL_GENES = new Set(["metabolism", "robustness", "fertility", "curiosity"]);
+const STAGE_PLAIN = [
+  "reacts blindly to whatever it bumps into — no memory at all",
+  "can learn simple associations: 'this smell usually means food'",
+  "remembers good feeding spots and goes back to them",
+  "can plan several steps ahead, like solving a maze",
+  "understands patterns and rules (sequences, sums)",
+  "has evolved enough language-like machinery to write working programs",
+  "top level: plans, uses tools, and writes correct code to earn energy"];
 const GENE_ORDER = ["perception", "learning", "memory", "planning", "abstraction", "language",
   "code", "tool_use", "metabolism", "sociality", "curiosity", "robustness", "fertility"];
 const SPEEDS = [1700, 950, 480, 200];
@@ -239,6 +247,7 @@ function renderInspector() {
   }).join("");
   const st = o.stats || {};
   el.innerHTML = `
+    <div class="hint" style="font-size:13.5px;color:var(--ink)">In plain words: this one ${STAGE_PLAIN[o.stage] || ""}.</div>
     <div class="meta"><b>${o.stage_name}</b> · intelligence <b>${(o.intelligence || 0).toFixed(3)}</b> ·
       energy <b>${o.energy}</b> · age <b>${o.age}</b> · born gen <b>${o.born_gen}</b> · lineage <b>#${o.lineage}</b></div>
     ${bars}

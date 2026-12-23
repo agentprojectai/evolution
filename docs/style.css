@@ -76,3 +76,9 @@ footer{color:var(--dim);font-size:13px;margin-top:20px}
   .stage-row{grid-template-columns:130px 1fr 34px}
   .slider-row label{min-width:150px}
 }
+
+.card.plain{background:#16241a;border:1px solid #1f4d2e}
+.plain-list{margin:0;padding-left:20px;font-size:15px}
+.plain-list li{margin:7px 0}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-wrap table{min-width:560px}
