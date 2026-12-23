@@ -1,0 +1,89 @@
+name: "Evolution v2 restarter — watchdog"
+
+# The 20 free runners reset on their own schedule; nothing here may depend
+# on a human watching it. Every 5 minutes this watchdog checks the v2
+# workflow: if a run is active, or one finished <5 minutes ago, it does
+# nothing. Otherwise evolution has stopped, so it RESUMES from the last
+# committed state (v2_world/state.json — it starts wherever it stopped),
+# runs one silent block on an ARM runner, publishes docs/v2_data.json,
+# and commits. Autostart latency after a stop: ~5-10 minutes.
+# The hourly 20-VM workflow (evolution-v2.yml) remains the bulk compute;
+# this watchdog on 1 ARM VM guarantees continuity between/after its runs.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evolution-v2-restarter
+  cancel-in-progress: false
+
+jobs:
+  resume:
+    name: "Resume v2 evolution if stopped (ARM)"
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Decide whether evolution has stopped
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from datetime import datetime, timezone
+          should = True  # resume on any doubt: missing beats idle
+          try:
+              out = subprocess.check_output(
+                  ["gh", "run", "list", "--repo", os.environ.get("GITHUB_REPOSITORY", ""),
+                   "--workflow", "evolution-v2.yml", "-L", "8",
+                   "--json", "databaseId,status,createdAt,updatedAt"], text=True)
+              runs = json.loads(out)
+              active = [r for r in runs if r.get("status") in
+                        ("in_progress", "queued", "waiting", "requested", "pending")]
+              def parse(ts):
+                  return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+              now = datetime.now(timezone.utc)
+              recent = any((now - parse(r.get("updatedAt") or r.get("createdAt"))).total_seconds() < 300
+                           for r in runs)
+              should = not active and not recent
+              print(f"active={len(active)} recent={recent} -> resume={should}")
+          except Exception as e:
+              print(f"check failed ({e}); resuming from committed state")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"should_run={'true' if should else 'false'}\n")
+          PY
+      - name: Resume evolution from saved state (one silent block, ARM)
+        if: steps.check.outputs.should_run == 'true'
+        run: |
+          python3 scripts/run_v2_local.py --generations 12 \
+            --state v2_world/state.json \
+            --export v2_world/phone_model.json \
+            --publish-docs --docs docs/v2_data.json
+      - name: Commit resumed state
+        if: steps.check.outputs.should_run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.github.com"
+          git add v2_world docs/v2_data.json || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(evolution-v2): restarter resumed evolution [skip ci]"
+            for attempt in 1 2 3; do
+              git push && break
+              echo "push rejected (attempt $attempt); rebasing onto latest"
+              git fetch origin main
+              git rebase origin/main || { git checkout --theirs v2_world docs/v2_data.json; git add v2_world docs/v2_data.json; GIT_EDITOR=true git rebase --continue; }
+            done
+          fi

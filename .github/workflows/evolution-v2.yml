@@ -1,5 +1,7 @@
 name: "Evolution v2 — 20 parallel islands, one world"
 
+# ARM: phones use ARM chipsets, so v2 evolves and benchmarks on ARM runners
+# (ubuntu-24.04-arm) — pure-stdlib Python, no x86 assumptions anywhere.
 # Same silent-block discipline as v1 (see V2_DESIGN.md): each VM takes a
 # strided island slice, evolves in silence for a whole block, uploads ONE
 # artifact. The aggregator only pools/selects/merges culture — it never
@@ -40,7 +42,7 @@ concurrency:
 jobs:
   shard:
     name: "V2 Shard ${{ matrix.shard }} (1/20 VMs)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -68,7 +70,7 @@ jobs:
   aggregate:
     name: "Merge 20 v2 islands into one world"
     needs: shard
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

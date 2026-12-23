@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from evolution_v2.sandbox import WorldV2
 from evolution_v2.phone import PhoneBrain
 from evolution_v2.report import write_v2_snapshot
+from evolution_v2.language_curriculum import teach_languages
 
 
 def main():
@@ -51,20 +52,13 @@ def main():
     with open(args.state, "w") as fh:
         json.dump(world.to_state(), fh)
     print(f"Saved gen {world.generation} pop={len(world.agents)} -> {args.state}")
-    if args.publish_docs:
-        data = write_v2_snapshot(world, args.docs)
-        ph = data.get("phone") or {}
-        bm = ph.get("benchmark") or {}
-        print(f"Published {args.docs}: gen {data['generation']} pop {data['pop']} "
-              f"culture {data['summary']['culture_words']} words / "
-              f"{data['summary']['culture_procedures']} procedures; phone "
-              f"{ph.get('size_bytes')}B held-out {bm.get('tasks_passed')}/{bm.get('tasks_total')} tasks")
-
     if args.export:
         best = world.best_agent()
         if best is None:
             print("No agent to export.")
             return
+        teach_stats = teach_languages(best["brain"])  # freeze-lifetime only
+        print(f"  language teaching at freeze: {teach_stats}")
         frozen = best["brain"].freeze()
         with open(args.export, "w") as fh:
             json.dump(frozen, fh)
@@ -78,6 +72,16 @@ def main():
             x = demo_inputs.get(name, [3, -1, 4, 0, 2])
             v, steps, ok = phone.run_procedure(name, x)
             print(f"  phone demo {name}({x!r}) = {v} (steps={steps}, ok={ok})")
+
+    if args.publish_docs:
+        data = write_v2_snapshot(world, args.docs)
+        ph = data.get("phone") or {}
+        bm = ph.get("benchmark") or {}
+        print(f"Published {args.docs}: gen {data['generation']} pop {data['pop']} "
+              f"culture {data['summary']['culture_words']} words / "
+              f"{data['summary']['culture_procedures']} procedures; phone "
+              f"{ph.get('size_bytes')}B held-out {bm.get('tasks_passed')}/{bm.get('tasks_total')} tasks")
+
 
 
 if __name__ == "__main__":

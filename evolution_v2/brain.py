@@ -116,6 +116,9 @@ class Brain:
         self.meaning_to_signal: Dict[str, Tuple[int, ...]] = {}
         self.signal_to_meaning: Dict[Tuple[int, ...], str] = {}
         self.procedures: Dict[str, List[str]] = {}
+        # Python/C++ knowledge taught ONLY at freeze time (see
+        # language_curriculum.py). Always empty during sandbox evolution.
+        self.learned_languages: Dict[str, Dict[str, str]] = {}
         self.activations = 0          # lifetime compute spent (energy proxy)
         self.season_activations = 0
         self.expert_wins = {"delta": 0, "exact": 0, "guess": 0}
@@ -125,7 +128,8 @@ class Brain:
     def neurons(self) -> int:
         return (BASE_NEURONS + len(self.pattern_exact) + len(self.pattern_delta)
                 + len(self.meaning_to_signal)
-                + sum(len(p) for p in self.procedures.values()))
+                + sum(len(p) for p in self.procedures.values())
+                + sum(len(e) for e in self.learned_languages.values()))
 
     def _can_grow(self) -> bool:
         p = 0.2 + 0.8 * float(self.blueprint.get("plasticity", 0.5))
@@ -495,6 +499,7 @@ class Brain:
                                for ctx, ctr in self.pattern_delta.items()],
             "lexicon": [[m, list(s)] for m, s in self.meaning_to_signal.items()],
             "procedures": {k: list(v) for k, v in self.procedures.items()},
+            "learned_languages": {k: dict(v) for k, v in self.learned_languages.items()},
             "stats": {"neurons": self.neurons,
                       "activations": self.activations},
         }
@@ -511,4 +516,5 @@ class Brain:
             b.meaning_to_signal[meaning] = sig
             b.signal_to_meaning[sig] = meaning
         b.procedures = {k: list(v) for k, v in frozen.get("procedures", {}).items()}
+        b.learned_languages = {k: dict(v) for k, v in (frozen.get("learned_languages") or {}).items()}
         return b

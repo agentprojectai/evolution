@@ -22,8 +22,12 @@ programs). The 20 GitHub VMs accelerate the evolution in silent blocks; the
 resulting model is then **frozen** to one small JSON and run standalone on
 the phone (`evolution_v2/phone.py`). This is **not usual AI training**: no
 gradients or datasets — blueprints evolve by selection, information is
-learned/pruned inside a lifetime and shared as culture. **v1 compute is
-paused** (its workflow has no schedule/push trigger); all 20 VMs serve v2. v2 appears on **this same webpage**
+learned/pruned inside a lifetime and shared as culture. Route A: evolution
+never sees Python/C++ — those are taught only in the freeze lifetime, as
+learned knowledge in the frozen phone model (blueprint unchanged).
+**v1 compute is paused** (no schedule/push trigger); all 20 VMs serve v2
+**on ARM runners** (like your phone's chipset), and a 5-minute restarter
+watchdog resumes evolution from saved state whenever it stops. v2 appears on **this same webpage**
 (a second panel fed by `docs/v2_data.json`: blueprint traits, culture,
 frozen phone size + held-out benchmark), evolves hourly on the same
 20-VM silent-block protocol, and includes text/dict tool jobs and
