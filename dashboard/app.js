@@ -241,7 +241,7 @@ function render() {
   const s = DATA.summary || {};
   $("chipGen").textContent = DATA.generation;
   $("pollNote").textContent = LIVE ? "live server"
-    : (FRAMES && FRAMES.frames.length > 1 ? "playing the latest block season-by-season · fresh blocks land hourly" : "saved snapshot · updates hourly");
+    : (FRAMES && FRAMES.frames.length > 1 ? "playing the last v1 block (paused) · v2 panel below updates hourly" : "v1 saved snapshot (paused) · v2 panel below updates hourly");
   $("controlsCard").hidden = !LIVE;
 
   const maxStage = (s.max_stage != null ? s.max_stage : 0);

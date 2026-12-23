@@ -20,7 +20,10 @@ memory, neurons growing/pruning under an energy budget), and a population
 interacting in one sandbox builds *culture* (shared words and tested
 programs). The 20 GitHub VMs accelerate the evolution in silent blocks; the
 resulting model is then **frozen** to one small JSON and run standalone on
-the phone (`evolution_v2/phone.py`). v2 appears on **this same webpage**
+the phone (`evolution_v2/phone.py`). This is **not usual AI training**: no
+gradients or datasets — blueprints evolve by selection, information is
+learned/pruned inside a lifetime and shared as culture. **v1 compute is
+paused** (its workflow has no schedule/push trigger); all 20 VMs serve v2. v2 appears on **this same webpage**
 (a second panel fed by `docs/v2_data.json`: blueprint traits, culture,
 frozen phone size + held-out benchmark), evolves hourly on the same
 20-VM silent-block protocol, and includes text/dict tool jobs and
