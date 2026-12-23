@@ -266,30 +266,6 @@ function renderChampions() {
       <pre>${String(c.code || "").replace(/</g, "&lt;")}</pre></div>`).join("");
 }
 
-function renderPhoneBrain() {
-  const el = $("phoneBrain");
-  const b = DATA.brain_champion;
-  const e = DATA.brain_graph_champion;
-  const parts = [];
-  if (e) {
-    parts.push(`<div class="kv" style="font-size:14px">
-      <span>🧬 evolved graph brain (no training): next-token accuracy <b>${(100 * (e.accuracy || 0)).toFixed(1)}%</b></span>
-      <span>nodes <b>${e.nodes}</b></span><span>edges <b>${e.edges}</b></span>
-      <span>memory taps <b>${(e.taps || []).join(", ")}</b></span>
-      <span>parameters <b>${e.params}</b></span>
-      <span>from organism <b>#${e.org_id}</b> at gen <b>${e.gen}</b></span></div>
-      <p class="hint">Its wiring — nodes, connections, memory taps, recurrent edges — evolved by mutation and selection only.
-      Exportable copy: <code>brains/evo_phone_brain.py</code> + <code>evo_brain.json</code> in the repo.</p>`);
-  }
-  if (b) {
-    parts.push(`<div class="kv" style="font-size:14px">
-      <span>legacy gradient-trained brain: accuracy <b>${(100 * (b.accuracy || 0)).toFixed(1)}%</b></span>
-      <span>vocabulary <b>${b.vocab_size}</b></span><span>parameters <b>${b.params}</b></span>
-      <span>from organism <b>#${b.org_id}</b> at gen <b>${b.gen}</b></span></div>`);
-  }
-  if (parts.length) el.innerHTML = parts.join("");
-}
-
 function renderHistory() {
   const tb = document.querySelector("#historyTable tbody");
   tb.innerHTML = (DATA.history || []).slice(-9).reverse().map(h => `<tr>
@@ -311,7 +287,7 @@ function render() {
     ? "Live-server mode: Run/Step/Reset drive the real engine in server.py. This same page on GitHub Pages is read-only and polls each Actions-committed snapshot."
     : "Cloudflare/GitHub Pages mode: read-only polling of the snapshot committed by the latest 20-VM Actions block. Positions jump when a block reports back — between blocks the world is frozen here by design (the VMs evolve in silence). To step the world live, run server.py locally (see repo README).";
   for (const id of ["btnPlay", "btnStep", "btnStep5", "btnReset"]) $(id).disabled = !LIVE;
-  drawWorld(performance.now()); drawChart(); renderStages(); renderInspector(); renderChampions(); renderPhoneBrain(); renderHistory();
+  drawWorld(performance.now()); drawChart(); renderStages(); renderInspector(); renderChampions(); renderHistory();
 }
 
 /* ----------------------------------------------------------------- controls */

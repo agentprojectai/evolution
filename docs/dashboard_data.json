@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T10:31:52.057268+00:00",
+ "generated_at": "2026-12-23T10:39:16.272731+00:00",
  "generation": 188,
  "config": {
   "seed": 42,
@@ -29,12 +29,6 @@
   "code_reward": 95.0,
   "code_partial_reward": 8.0,
   "code_eval_cost": 0.014,
-  "brain_reward": 90.0,
-  "brain_steps_base": 70,
-  "brain_steps_scale": 1.0,
-  "brain_eval_cost": 0.03,
-  "brain_vocab_cap": 96,
-  "evo_op_cost": 0.00035,
   "max_age_base": 9,
   "min_population_guard": 70,
   "climates": [
@@ -47,6 +41,10 @@
    "hidden_gardens",
    "task_festival"
   ],
+  "brain_reward": 90.0,
+  "brain_steps_base": 70,
+  "brain_steps_scale": 1.0,
+  "brain_eval_cost": 0.03,
   "efficiency_weight": 0.6
  },
  "organisms": [
@@ -18738,37 +18736,6 @@
    "ok": true
   }
  ],
- "brain_champion": {
-  "gen": 188,
-  "org_id": 19015389,
-  "genome": {
-   "metabolism": 1.0,
-   "perception": 0.7766616631011641,
-   "learning": 1.0,
-   "memory": 0.5931283324557648,
-   "planning": 0.8215925089003941,
-   "abstraction": 1.0,
-   "language": 1.0,
-   "code": 1.0,
-   "tool_use": 0.8102545489040344,
-   "sociality": 0.41009857627037594,
-   "curiosity": 0.6561774541466029,
-   "robustness": 0.5617775742553387,
-   "fertility": 0.7796907285836913
-  },
-  "intelligence": 0.8787,
-  "accuracy_before": 0.0,
-  "accuracy": 0.488,
-  "loss": 1.4015,
-  "steps": 8000,
-  "vocab_size": 419,
-  "context": 3,
-  "hidden": 47,
-  "embed": 10,
-  "params": 25759,
-  "seed": 1006666362
- },
- "brain_graph_champion": null,
  "archive_top": [
   {
    "gen": 182,

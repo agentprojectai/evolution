@@ -98,8 +98,6 @@ jobs:
           SEEDARG=""
           if [ -n "${{ inputs.seed }}" ]; then SEEDARG="--seed ${{ inputs.seed }}"; fi
           python3 scripts/merge_shards.py --input shards $SEEDARG
-      - name: Export champion tiny phone brain
-        run: python3 scripts/export_brain.py --steps 2500
       - name: Summary
         run: |
           if [ -f world/summary.md ]; then cat world/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
@@ -107,7 +105,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add world docs champions brains || true
+          git add world docs champions || true
           if git diff --cached --quiet; then
             echo "No world changes to commit."
           else
