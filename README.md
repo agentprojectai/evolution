@@ -79,6 +79,11 @@ guardrails. Each one is enforced in code and covered by tests:
    One brittle lineage cannot lock the population in.
 6. **Champions must keep improving.** A saved champion program is only
    replaced by a verified program found with fewer evaluations.
+7. **Upgrades never erase evolution.** New mechanics (predators, activities,
+   replay frames) load old saves additively — missing fields are defaulted,
+   never invented by rewriting creatures — and take effect from the next
+   season. Population, genomes, history, and champions carry over untouched;
+   a continuity test pins this behaviour.
 
 These reduce overfitting risk; they do not eliminate it — at toy scale a
 lucky program can still occasionally slip through, which is exactly why the

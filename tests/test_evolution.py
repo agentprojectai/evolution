@@ -257,7 +257,7 @@ class GuardrailTests(unittest.TestCase):
         frame = capture_frame(world)
         self.assertTrue(frame)
         for row in frame:
-            self.assertEqual(len(row), 5)
+            self.assertEqual(len(row), 6)
             if row[0] < 0:  # predator row
                 self.assertEqual(row[3], 8)
             else:
@@ -307,6 +307,38 @@ class PredatorTests(unittest.TestCase):
         world._forage("plenty")
         self.assertGreater(world._act_counts.get(prey["id"], {}).get("fleeing", 0), 0)
         self.assertTrue(any(m[2] < 0 for m in neighbour["memory"]))
+
+    def test_old_save_loads_without_losing_evolution(self):
+        """Upgrade guarantee: new mechanics default into old saves
+        additively and act only from the NEXT season — the evolved
+        population, genomes, history and champions are never wiped."""
+        cfg = load_config()
+        cfg["initial_population"] = 25
+        cfg["grid_size"] = 20
+        world = World(cfg, seed=111)
+        world.run_generations(3)
+        state = world.to_state()
+        for o in state["organisms"]:
+            o.pop("activity", None)  # simulate a pre-feature save
+        state.pop("predators", None)
+        state.pop("pred_next_id", None)
+        before = {o["id"]: (dict(o["genome"]), o["energy"]) for o in state["organisms"]}
+        champs_before = [dict(c) for c in state.get("champions", [])]
+        gen_before = state["generation"]
+        hist_before = len(state.get("history", []))
+        w2 = World.from_state(state, seed=112)
+        self.assertEqual(w2.generation, gen_before)
+        self.assertEqual(len(w2.organisms), len(before))
+        self.assertEqual(w2.champions, champs_before)
+        self.assertEqual(len(w2.history), hist_before)
+        for o in w2.organisms:  # every evolved creature intact, exactly as saved
+            g0, e0 = before[o["id"]]
+            self.assertEqual(o["genome"], g0)
+            self.assertEqual(o["energy"], e0)
+        self.assertTrue(w2.predators)  # new stuff defaults in, additively
+        w2.run_generations(1)  # ...and only acts from the next season
+        self.assertEqual(w2.generation, gen_before + 1)
+        self.assertTrue(w2.organisms)
 
 if __name__ == "__main__":
     unittest.main()
