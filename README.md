@@ -1,1 +1,158 @@
-# evolution
+# 🧬 Evolution — an AI sandbox that grows intelligence from pure single cells
+
+**No organism starts intelligent.** The first generation is 220 single cells with no planning,
+no abstraction, no language and no ability to write code. Everything else — perception, memory,
+learning, planning, symbolic thought, and finally *writing correct programs* — has to evolve
+under one ruthless law:
+
+> **Energy is food and money. Earning it keeps you alive; spending it on thinking, sensing,
+> moving and interacting is the cost of cognition. Energy ≤ 0 is death. Run out, and you never compute again.**
+
+The world is deliberately tilted so that intelligence pays on every rung of the ladder, while
+*compute-hungry inefficiency is punished on every rung too*: a brainy organism with a wasteful
+metabolism goes bankrupt faster than a dull efficient one. The survivors you end up watching are,
+by construction, the ones that got smart **and** learned to do it cheaply.
+
+---
+
+## 👀 Watch it live (the observer sandbox)
+
+```bash
+python3 server.py            # binds 0.0.0.0:8000 (or $PORT)
+# then open the printed preview URL
+```
+
+The dashboard is the “person looking from outside” view onto one real simulation:
+
+- **The world canvas** — every organism, food, rich patches and toxins; colour by cognition
+  stage (dim grey cells → glowing code-capable organisms), lineage, or intelligence. Click any
+  organism to inspect its full genome and lifetime stats.
+- **Controls** — *Run evolution* steps the real engine live in the server; step +1/+5 seasons;
+  reset to pure single cells with a new seed. Every step is persisted to `world/` exactly like
+  an Actions run.
+- **Stage distribution, time-series chart** (intelligence, efficiency, population), recent-season
+  table with climates/births/starvation, and **the code gallery** — actual programs evolved by
+  organisms, saved when they pass hidden tests.
+
+No server? `docs/` contains a static snapshot dashboard (serve the repo root statically or
+enable GitHub Pages on `/docs`) showing the last committed world state.
+
+## ☁️ Running entirely in GitHub Actions — all 20 VMs at once
+
+`.github/workflows/evolution.yml` implements exactly that:
+
+1. **20 parallel shard jobs** (`ubuntu-latest`, `max-parallel: 20`). Each VM loads the committed
+   one-world state, takes its deterministic 1-of-20 slice of the population, evolves that island
+   independently for N seasons, and uploads its survivors as an artifact.
+2. **One aggregator job** downloads all 20 shards, pools every survivor, applies *global*
+   selection (seasonal energy gain + intelligence premium × efficiency, with a diversity reserve),
+   breeds a migration generation that mixes the islands, collapses the 20 parallel timelines into
+   one global history, deduplicates champion code, writes fresh snapshots to `world/` + `docs/`,
+   and commits/pushes them back to the branch (`[skip ci]`, using `GITHUB_TOKEN`, which never
+   retriggers workflows).
+
+Run it from the **Actions tab → “Evolution World — 20 parallel shards, one world” → Run workflow**
+(set seasons-per-shard and an optional seed), or let the 6-hour cron do it (cron only fires from
+the default branch — i.e. after this lands on `main`).
+
+Honest limits of the platform: GitHub-hosted *Linux* runners are a limited pool — “20 VMs” here is
+20 parallel matrix jobs (the practical maximum worth asking for; the cap is far higher, but minutes
+are minutes). Each run is therefore budgeted: shard jobs are pure-Python and finish seasons in
+seconds, and state is checkpointed to the repo between runs. Nothing about the design requires a
+24/7 server.
+
+## 🌱 How evolution actually works here
+
+### Genome (all zeros at genesis except standing variation)
+| gene | what it buys |
+|---|---|
+| `metabolism` | efficiency — divides *every* energy bill; cheap brains win |
+| `perception` | sensing radius + telling food from toxin |
+| `learning` | adopting the best-fitting model; refreshing memory |
+| `memory` | remembered food patches (stale memories fade) |
+| `planning` | lookahead movement, maze search depth |
+| `abstraction` | pattern rules: alternating/second-order sequences, precedence, code primitives |
+| `language` | sharing useful memories (not random gossip) with neighbours |
+| `code` | unlocked programming primitives + inner search budget for program synthesis |
+| `tool_use` | cheaper/bigger planning & code search |
+| `sociality`, `curiosity`, `robustness`, `fertility` | interaction, exploration, toxin/harsh-season tolerance, reproduction drive |
+
+Intelligence = weighted composite of the cognitive genes. **Stages:** 0 reflex cell →
+1 associative learner → 2 remembering forager → 3 planner → 4 symbolic thinker →
+5 linguistic/code-capable → 6 agentic coder.
+
+### One season
+1. **Climate** picks the pressure: *plenty*, *hidden gardens* (sparse, clustered food — memory pays),
+   *toxin bloom* (perception pays), *drought* (efficiency pays), *winter*, *task festival* (thinking pays premium).
+2. **Foraging** on a 48×48 grid: movement is a real function of perception/memory/learning/planning;
+   sensing, moving and a bigger brain all cost energy per tick.
+3. **Paid cognitive work** — the stack that makes intelligence profitable, unlocked Red-Queen style
+   as population intelligence rises, so there is always a next rung:
+   sequence prediction → arithmetic with precedence → maze planning → **code writing**
+   (see below). Every internal solver step is billed — thinking tokens are energy.
+4. **Death & breeding**: energy ≤ 0 dies mid-season and never computes again; ~28 % of carrying
+   capacity turns over every season among parents with genuine surplus (fitness = this season's
+   energy *gain* + intelligence premium × efficiency — hoarded wealth alone can't win), with
+   crossover + mutation. Lifespan is enforced; bodies can't hoard past the energy cap.
+
+Expected arc (observed locally, seed 42): efficiency climbs first (cheap metabolism is pure profit),
+intelligence then accelerates once brains are affordable — avg intelligence ≈0.02 at genesis,
+≈0.15 by ~gen 90, ≈0.57 by gen 120 with the first hidden-test-passing programs evolving soon after.
+Your mileage varies by seed; that's rather the point.
+
+### Writing code, evolved
+High-stage organisms enter the code market. Their `code`/`abstraction`/`language`/`tool_use` genes
+determine which programming primitives exist for them at all (level 0: `sum`, `len`, constants →
+level 4: list comprehensions over filtered/mapped lists, conditionals…) and how large an inner
+population of candidate programs they can afford to grow. A small genetic-programming loop runs
+*inside that organism's lifetime*, testing candidates on visible examples; the engine grades the
+winner on **hidden tests** and pays ~95 energy (scaled by efficiency) only on a real pass, billed
+per candidate evaluated. Early champions are things like `return sum([x*x for x in xs])` for
+sum-of-squares — genuinely evolved, genuinely correct, and saved under `champions/` + the dashboard.
+A wasteful search burns the reward before it earns it: efficiency is selected even here.
+
+## 🗂️ Map of the repo
+```
+evolution/
+  genome.py       genes, intelligence/stages, mutation & breeding
+  engine.py       the world: foraging, climates, energy economy, selection
+  tasks.py        prediction / arithmetic / maze solvers (genome-gated, step-billed)
+  code_solver.py  programming primitives, GP search, hidden-test grading, champion code
+  report.py       world/dashboard/docs snapshots (+ champion .py exports)
+dashboard/        observer UI (canvas world, inspector, charts, code gallery)
+server.py         live observer + stepper (stdlib only)
+scripts/
+  run_local.py    evolve locally, persist snapshots
+  run_shard.py    one Actions VM = one island of the one world
+  merge_shards.py aggregator: 20 islands -> one world, committed state
+tests/            unittest suite (genome, solvers, code synthesis, world bounds)
+world/            committed living state: world_state.json, dashboard_data.json,
+                  history.jsonl (full timeline), summary.md
+champions/        evolved programs as runnable .py files
+.github/workflows/evolution.yml   the 20-VM pipeline
+```
+
+## 🧪 Local quick start
+```bash
+python3 scripts/run_local.py --generations 60 --reset   # genesis -> 60 seasons (~seconds)
+python3 scripts/run_local.py --generations 60            # continue the same world
+python3 server.py                                        # watch / step it live
+python3 -m unittest discover -s tests -v
+# emulate the Actions pipeline locally:
+python3 scripts/run_shard.py --shard 0 --shards 20 --generations 8 --out /tmp/s0.json
+python3 scripts/merge_shards.py --input /tmp
+```
+No dependencies beyond the Python 3.11+ standard library.
+
+## ⚠️ Honest scope & roadmap
+This is a true evolutionary system, but be clear-eyed about what “evolved code” means here:
+organisms do **not** evolve LLM weights from scratch (nobody can, on Actions minutes), and they
+don't call a hosted model per organism. What evolves is a genome that gates real cognitive
+machinery — learning/memory/planning algorithms and a genetic-programming synthesizer over an
+expanding primitive set — selected by an energy economy that pays for exactly the abilities we want.
+The research questions are real ones: does an intelligence premium + efficiency pressure produce
+cheap, general cognition? How fast do stages ratchet? Where does it plateau?
+
+Natural next steps: plug a *budgeted* real LLM as a late-stage “tool” organ (still energy-billed per
+token, only affordable to stage-6 agentic coders), networked multi-repo islands with migration
+artifacts, and letting champion organisms' code become heritable cultural artifacts.

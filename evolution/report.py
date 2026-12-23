@@ -1,0 +1,104 @@
+"""Snapshot writing: the committed world state + dashboard data that the
+GitHub Actions aggregator publishes after every run (and that GitHub Pages
+can serve from /docs if Pages is enabled on the repository)."""
+from __future__ import annotations
+import json
+import os
+import shutil
+from datetime import datetime, timezone
+from typing import Dict, List
+
+from . import genome as G
+
+
+def build_dashboard_data(state: Dict) -> Dict:
+    orgs = []
+    for o in state.get("organisms", []):
+        d = G.derived(o["genome"])
+        orgs.append({
+            "id": o["id"], "lineage": o.get("lineage"), "hue": o.get("hue", 180),
+            "x": o["x"], "y": o["y"], "energy": round(o["energy"], 1),
+            "age": o.get("age", 0), "born_gen": o.get("born_gen", 0),
+            "parent_id": o.get("parent_id"),
+            "genome": {k: round(float(o["genome"].get(k, 0.0)), 4) for k in G.GENES},
+            "intelligence": round(d["intelligence"], 4),
+            "stage": d["stage"], "stage_name": d["stage_name"],
+            "stats": o.get("stats", {}),
+        })
+    stage_counts = [0] * 7
+    for o in orgs:
+        stage_counts[o["stage"]] += 1
+    history = state.get("history", [])[-500:]
+    summary = {}
+    if orgs:
+        summary = {
+            "pop": len(orgs),
+            "avg_intelligence": round(sum(o["intelligence"] for o in orgs) / len(orgs), 4),
+            "max_intelligence": round(max(o["intelligence"] for o in orgs), 4),
+            "avg_efficiency": round(sum(o["genome"]["metabolism"] for o in orgs) / len(orgs), 4),
+            "avg_energy": round(sum(o["energy"] for o in orgs) / len(orgs), 1),
+            "max_stage": max(o["stage"] for o in orgs),
+        }
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generation": state.get("generation", 0),
+        "config": state.get("config", {}),
+        "organisms": orgs,
+        "resources": state.get("resources", [])[:900],
+        "history": history,
+        "champions": state.get("champions", []),
+        "archive_top": state.get("archive", [])[:10],
+        "stage_counts": stage_counts,
+        "summary": summary,
+    }
+
+
+def write_snapshot(root: str, state: Dict) -> Dict:
+    """Write world/* + docs/* snapshots under `root`. Returns dashboard data."""
+    world_dir = os.path.join(root, "world")
+    docs_dir = os.path.join(root, "docs")
+    os.makedirs(world_dir, exist_ok=True)
+    data = build_dashboard_data(state)
+    with open(os.path.join(world_dir, "world_state.json"), "w") as fh:
+        json.dump(state, fh)
+    with open(os.path.join(world_dir, "dashboard_data.json"), "w") as fh:
+        json.dump(data, fh, indent=1)
+    # GitHub Pages snapshot (only if the repo owner enables Pages on /docs)
+    os.makedirs(docs_dir, exist_ok=True)
+    dash_src = os.path.join(root, "dashboard")
+    for name in ("index.html", "app.js", "style.css"):
+        src = os.path.join(dash_src, name)
+        if os.path.exists(src):
+            shutil.copyfile(src, os.path.join(docs_dir, name))
+    with open(os.path.join(docs_dir, "dashboard_data.json"), "w") as fh:
+        json.dump(data, fh, indent=1)
+    # Export champion programs as real .py files a human can run.
+    champ_dir = os.path.join(root, "champions")
+    os.makedirs(champ_dir, exist_ok=True)
+    for c in data.get("champions", []):
+        header = (f"# Evolved by organism #{c.get('org_id')} at generation {c.get('gen')} "
+                  f"\n# task={c.get('task')} evaluations={c.get('evaluations')} "
+                  f"intelligence={c.get('intelligence')}\n")
+        with open(os.path.join(champ_dir, f"{c['task']}.py"), "w") as fh:
+            fh.write(header)
+            fh.write(c.get("code") or "")
+    with open(os.path.join(world_dir, "summary.md"), "w") as fh:
+        s = data["summary"]
+        fh.write(f"# Evolution world — generation {data['generation']}\n\n")
+        fh.write(f"- Generated: {data['generated_at']}\n")
+        for k, v in s.items():
+            fh.write(f"- {k}: {v}\n")
+        fh.write(f"- stage distribution: {data['stage_counts']}\n")
+        fh.write(f"- champion code solutions: {len(data['champions'])}\n")
+        for c in data["champions"]:
+            fh.write(f"  - `{c['task']}` (gen {c['gen']}, org #{c['org_id']}, "
+                     f"{c['evaluations']} evaluations)\n")
+    return data
+
+
+def append_trace(root: str, rows: List[Dict]) -> None:
+    path = os.path.join(root, "world", "history.jsonl")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a") as fh:
+        for row in rows:
+            fh.write(json.dumps(row) + "\n")

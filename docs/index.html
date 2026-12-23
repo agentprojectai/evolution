@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVOLUTION — an AI sandbox growing intelligence from single cells</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>🧬 EVOLUTION <span class="sub">— intelligence evolving from pure single cells</span></h1>
+    <p class="tagline">No organism starts intelligent. Energy is food <em>and</em> money: thinking, sensing and moving all cost it.
+       Organisms that earn more than they spend — especially on paid cognitive work like writing code — survive and reproduce with mutation.
+       Wasteful brains go bankrupt.</p>
+  </div>
+  <div id="chips">
+    <div class="chip"><b id="chipGen">–</b><span>generation</span></div>
+    <div class="chip"><b id="chipPop">–</b><span>population</span></div>
+    <div class="chip"><b id="chipIntel">–</b><span>avg intelligence</span></div>
+    <div class="chip"><b id="chipMaxIntel">–</b><span>smartest</span></div>
+    <div class="chip"><b id="chipEff">–</b><span>avg efficiency</span></div>
+    <div class="chip"><b id="chipStage">–</b><span>highest stage</span></div>
+    <div class="chip"><b id="chipMode">–</b><span>data source</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="card world-card">
+    <div class="card-head">
+      <h2>The one world</h2>
+      <div class="legend">
+        <span><i class="dot food"></i>food</span>
+        <span><i class="dot rich"></i>rich patch</span>
+        <span><i class="dot toxin"></i>toxin</span>
+        <span>organism colour = <select id="colorMode">
+          <option value="stage">cognition stage</option>
+          <option value="lineage">lineage</option>
+          <option value="intelligence">intelligence</option>
+        </select></span>
+      </div>
+    </div>
+    <canvas id="world" width="720" height="720"></canvas>
+    <p class="hint">Click an organism to inspect its genome. Stage 0 cells are tiny and dim; code-capable organisms glow large.
+       Sizes scale with energy reserves.</p>
+
+    <div class="controls">
+      <button id="btnPlay" class="primary">▶ Run evolution</button>
+      <button id="btnStep">Step +1 season</button>
+      <button id="btnStep5">Step +5</button>
+      <label>speed <select id="speed">
+        <option value="1600">slow</option>
+        <option value="900" selected>medium</option>
+        <option value="450">fast</option>
+        <option value="180">very fast</option>
+      </select></label>
+      <input id="seedInput" type="number" value="42" title="seed for reset">
+      <button id="btnReset" class="danger">Reset to single cells</button>
+    </div>
+    <p id="liveNote" class="hint"></p>
+  </section>
+
+  <aside>
+    <section class="card">
+      <h2>Cognition stages in the population</h2>
+      <div id="stages"></div>
+      <p class="hint">0 reflex cell → 1 associative → 2 remembering forager → 3 planner →
+         4 symbolic thinker → 5 linguistic/code-capable → 6 agentic coder</p>
+    </section>
+
+    <section class="card">
+      <h2>Inspector — <span id="inspTitle">click an organism</span></h2>
+      <div id="inspector"><p class="hint">No organism selected yet.</p></div>
+    </section>
+  </aside>
+</main>
+
+<section class="row">
+  <section class="card chart-card">
+    <h2>Evolution over time</h2>
+    <canvas id="chart" width="860" height="260"></canvas>
+    <p class="hint"><span class="sw intel"></span>avg intelligence
+       <span class="sw maxintel"></span>max intelligence
+       <span class="sw eff"></span>avg efficiency (metabolism)
+       <span class="sw pop"></span>population (right scale)</p>
+  </section>
+
+  <section class="card">
+    <h2>Code written by evolution 🏆</h2>
+    <div id="champions"><p class="hint">No organism has passed a hidden-test coding task yet.
+       This market opens only for stage ≥3 planners with evolved code/abstraction/language genes.</p></div>
+  </section>
+</section>
+
+<section class="card">
+  <h2>Recent seasons</h2>
+  <table id="historyTable">
+    <thead><tr><th>gen</th><th>climate</th><th>pop</th><th>avg intel</th><th>max stage</th><th>births</th><th>starved</th><th>culled</th><th>code tried/ok</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="hint">Climates are the selective pressures: <b>drought</b> punishes inefficient metabolisms,
+     <b>toxin bloom</b> punishes weak perception, <b>hidden gardens</b> punish weak memory,
+     <b>task festivals</b> pay premium energy for thinking. Fitness = this season's energy gain
+     + intelligence premium × efficiency. Energy ≤ 0 = death.</p>
+</section>
+
+<footer>True evolutionary simulation (Python, no per-organism LLM): spatial foraging + paid prediction/planning/arithmetic tasks +
+genetic-programming code synthesis gated by evolved genes. Run in GitHub Actions as 20 parallel island shards merged into one world
+after every run — see README. Locally: <code>python3 server.py</code> then open the preview.</footer>
+<script src="app.js"></script>
+</body>
+</html>
