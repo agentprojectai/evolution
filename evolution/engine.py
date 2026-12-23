@@ -28,7 +28,8 @@ from typing import Dict, List, Optional
 
 from . import genome as G
 from .code_solver import TASK_LEVEL, TASK_NAMES, attempt_code_task, unlock_level
-from .tiny_brain import train_brain
+from .evo_brain import (evaluate_graph, graft_brain, graph_params, inherit_graph,
+                        make_proto_graph, prepare_symbol_data)
 from .tasks import (curriculum_tier, make_arithmetic_task, make_maze,
                     make_sequence_task, sequence_score, solve_arithmetic,
                     solve_maze, solve_sequence)
@@ -45,7 +46,8 @@ DEFAULT_CONFIG = {
     "toxin_damage": 16.0, "sequence_reward": 22.0, "arithmetic_reward": 18.0,
     "maze_reward": 28.0, "code_reward": 95.0, "code_partial_reward": 8.0,
     "code_eval_cost": 0.014, "brain_reward": 90.0, "brain_steps_base": 70,
-    "brain_steps_scale": 1.0, "brain_eval_cost": 0.03, "max_age_base": 9, "min_population_guard": 70,
+    "brain_steps_scale": 1.0, "brain_eval_cost": 0.03, "brain_vocab_cap": 96,
+    "evo_op_cost": 0.00035, "max_age_base": 9, "min_population_guard": 70,
     "climates": ["plenty", "hidden_gardens", "toxin_bloom", "drought",
                  "task_festival", "winter", "hidden_gardens", "task_festival"],
 }
@@ -71,7 +73,8 @@ class World:
                  generation: int = 0, next_id: int = 1,
                  archive: Optional[List[Dict]] = None,
                  champions: Optional[List[Dict]] = None,
-                 id_offset: int = 0, brain_champion: Optional[Dict] = None):
+                 id_offset: int = 0, brain_champion: Optional[Dict] = None,
+                 brain_graph_champion: Optional[Dict] = None):
         self.config = config
         self.rng = random.Random(seed)
         self.generation = generation
@@ -80,9 +83,11 @@ class World:
         self.archive = archive or []
         self.champions = champions or []
         self.brain_champion = brain_champion
+        self.brain_graph_champion = brain_graph_champion
         self.resources: List[Dict] = []
         self.history: List[Dict] = []
         self.last_climate = "plenty"
+        self._init_symbol_data()
         if organisms is None:
             self.organisms = [self._newborn(self.rng.randrange(config["grid_size"]),
                                             self.rng.randrange(config["grid_size"]),
@@ -97,8 +102,25 @@ class World:
         else:
             self.organisms = copy.deepcopy(organisms)
 
+    def _init_symbol_data(self):
+        """Environment symbol streams every brain graph is evaluated on."""
+        try:
+            vocab, eval_chunks, val_chunks = prepare_symbol_data(
+                vocab_cap=int(self.config.get("brain_vocab_cap", 96)), seed=999,
+                chunks_per_stream=3)
+        except Exception:
+            vocab, eval_chunks, val_chunks = ["<bos>", "<unk>"], [], []
+        self.symbol_vocab = vocab
+        self.symbol_eval_chunks = eval_chunks
+        self.symbol_val_chunks = val_chunks
+
     # ------------------------------------------------------------------ util
     def _newborn(self, x, y, genome_dict, parent=None, founder=False) -> Dict:
+        _vsize = max(2, len(getattr(self, "symbol_vocab", []) or []))
+        if parent and parent.get("brain_graph"):
+            brain_graph = inherit_graph(parent["brain_graph"], self.rng, _vsize)
+        else:
+            brain_graph = make_proto_graph(self.rng, _vsize)
         return {
             "id": self.next_id if not founder else 0,
             "lineage": parent["lineage"] if parent else 0,
@@ -111,6 +133,7 @@ class World:
             "heading": [self.rng.randint(-1, 1), self.rng.randint(-1, 1)],
             "stats": fresh_stats(),
             "parent_id": parent["id"] if parent else None,
+            "brain_graph": brain_graph,
         }
 
     def fitness(self, org: Dict) -> float:
@@ -238,6 +261,18 @@ class World:
                             org["energy"] -= 0.12 * d["cost_factor"]
                             org["stats"]["social"] += 1
                             o["stats"]["social"] += 1
+                            # social brain grafting: neighbours can copy a fragment
+                            # of each other's wiring (language/sociality gated, costs energy)
+                            if (org.get("brain_graph") and o["genome"].get("sociality", 0) > 0.2
+                                    and rng.random() < 0.35 * g.get("language", 0) * o["genome"].get("sociality", 0)):
+                                if not o.get("brain_graph"):
+                                    o["brain_graph"] = make_proto_graph(rng, max(2, len(self.symbol_vocab)))
+                                o["brain_graph"] = graft_brain(o["brain_graph"], org["brain_graph"], rng,
+                                                              max(2, len(self.symbol_vocab)))
+                                org["energy"] -= 1.2 * d["cost_factor"]
+                                o["energy"] -= 0.8 * G.derived(o["genome"])["cost_factor"]
+                                org["stats"]["brain_shared"] = org["stats"].get("brain_shared", 0) + 1
+                                o["stats"]["brain_received"] = o["stats"].get("brain_received", 0) + 1
                             break
                 # standing on a remembered spot with nothing there? forget it.
                 if target is not None and target == (org["x"], org["y"]):
@@ -409,45 +444,42 @@ class World:
 
     # ------------------------------------------------- symbol (tiny brain) market
     def _symbol_market(self) -> Dict:
-        """Occasionally, top symbol-capable organisms train a tiny neural brain
-        on English/Python/C++ token streams.  Training costs energy per step;
-        the market pays for validation-accuracy improvement.  The best
-        brain-builder genome seen is kept as world.brain_champion and can be
-        retrained + exported for a phone (scripts/export_brain.py)."""
-        cfg, rng = self.config, self.rng
+        """Evolved-graph brains are EVALUATED, never trained.  Forward-pass
+        accuracy on symbol streams pays energy; compute (edges executed)
+        costs energy.  Graph structure changes only at reproduction, via
+        inherit_graph mutations in _newborn — pure evolution, no backprop."""
+        cfg = self.config
         alive = [o for o in self.organisms if o["energy"] > 50
                  and G.derived(o["genome"])["stage"] >= 2]
         alive.sort(key=lambda o: (o["genome"].get("language", 0) + o["genome"].get("code", 0)
                                   + o["genome"].get("abstraction", 0)), reverse=True)
-        trained = 0
+        V = max(2, len(getattr(self, "symbol_vocab", []) or []))
+        evaluated = 0
         best_acc = 0.0
-        for org in alive[:2]:
+        for org in alive[:3]:
+            if not org.get("brain_graph"):
+                org["brain_graph"] = make_proto_graph(self.rng, V)
+            graph = org["brain_graph"]
+            acc, ops = evaluate_graph(graph, self.symbol_eval_chunks, V)
             g = org["genome"]
-            steps = int(cfg.get("brain_steps_base", 70)
-                        * (0.6 + g.get("learning", 0) + g.get("tool_use", 0))
-                        * cfg.get("brain_steps_scale", 1.0))
-            steps = max(5, steps)
-            try:
-                _brain, metrics = train_brain(g, steps)
-            except Exception:
-                continue
             d = G.derived(g)
-            cost = steps * cfg.get("brain_eval_cost", 0.03) * d["cost_factor"] / (0.75 + g.get("tool_use", 0))
-            gain = max(0.0, metrics["accuracy"] - metrics["accuracy_before"])
-            reward = cfg.get("brain_reward", 90.0) * gain + 25.0 * metrics["accuracy"]
+            cost = ops * cfg.get("evo_op_cost", 0.00035) * d["cost_factor"] / (0.75 + g.get("tool_use", 0))
+            reward = cfg.get("brain_reward", 90.0) * acc
             org["energy"] += reward - cost
             org["stats"]["spent"] = org["stats"].get("spent", 0.0) + cost
             org["stats"]["rewards"] = org["stats"].get("rewards", 0.0) + reward
-            org["stats"]["brain_trained"] = org["stats"].get("brain_trained", 0) + 1
-            org["stats"]["brain_gain"] = org["stats"].get("brain_gain", 0.0) + reward
-            trained += 1
-            best_acc = max(best_acc, metrics["accuracy"])
+            org["stats"]["brain_evaluated"] = org["stats"].get("brain_evaluated", 0) + 1
+            evaluated += 1
+            best_acc = max(best_acc, acc)
             record = {"gen": self.generation + 1, "org_id": org["id"],
                       "genome": dict(g), "intelligence": round(d["intelligence"], 4),
-                      **metrics}
-            if self.brain_champion is None or metrics["accuracy"] > self.brain_champion.get("accuracy", -1):
-                self.brain_champion = record
-        return {"brain_trained": trained, "brain_best_accuracy_ppm": int(best_acc * 10000)}
+                      "accuracy": round(acc, 4), "accuracy_before": 0.0, "loss": 0.0,
+                      "steps": 0, "vocab_size": V, "params": graph_params(graph),
+                      "nodes": len(graph["nodes"]), "edges": len(graph["edges"]),
+                      "taps": list(graph["taps"]), "graph": copy.deepcopy(graph)}
+            if self.brain_graph_champion is None or acc > self.brain_graph_champion.get("accuracy", -1):
+                self.brain_graph_champion = record
+        return {"brain_trained": evaluated, "brain_best_accuracy_ppm": int(best_acc * 10000)}
 
     # ------------------------------------------------------- death & breeding
     def _select_and_breed(self) -> Dict:
@@ -619,6 +651,7 @@ class World:
                 "resources": [r for r in self.resources if not r.get("gone")],
                 "archive": self.archive, "champions": self.champions,
                 "brain_champion": self.brain_champion,
+                "brain_graph_champion": self.brain_graph_champion,
                 "history": self.history[-600:]}
 
     @classmethod
@@ -635,10 +668,12 @@ class World:
         w.archive = copy.deepcopy(state.get("archive", []))
         w.champions = copy.deepcopy(state.get("champions", []))
         w.brain_champion = copy.deepcopy(state.get("brain_champion"))
+        w.brain_graph_champion = copy.deepcopy(state.get("brain_graph_champion"))
         w.resources = copy.deepcopy(state.get("resources", []))
         w.history = copy.deepcopy(state.get("history", []))
         w.last_climate = "plenty"
         w.organisms = copy.deepcopy(organisms if organisms is not None else state.get("organisms", []))
+        w._init_symbol_data()
         return w
 
 

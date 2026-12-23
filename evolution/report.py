@@ -48,6 +48,9 @@ def build_dashboard_data(state: Dict) -> Dict:
         "history": history,
         "champions": state.get("champions", []),
         "brain_champion": state.get("brain_champion"),
+        "brain_graph_champion": ({k: v for k, v in state["brain_graph_champion"].items()
+                                  if k not in ("graph", "genome")}
+                                 if state.get("brain_graph_champion") else None),
         "archive_top": state.get("archive", [])[:10],
         "stage_counts": stage_counts,
         "summary": summary,

@@ -163,6 +163,26 @@ evolution discovers the combination, sizing and hyperparameters — the leap is
 searched, not drawn. Whether a discovered wiring beats the baseline at toy
 scale is reported in the JSON's history, every run.
 
+### Pure-evolution graph brains, living in the shared world (current main direction)
+The sections above describe earlier gradient-trained experiments (kept as
+exported artifacts/baselines). The main brain path now follows the organisms
+themselves: a brain is a **graph** (input taps for past symbols, hidden nodes
+with activations, weighted edges, recurrent previous-timestep edges, output
+nodes). Newborns start with a near-empty proto-graph (0–3 nodes, sparse
+random edges ≈ a random bigram scorer). **Nothing is gradient-trained** —
+wiring and weights change only by mutation at reproduction (add/remove node
+or edge, add input tap, duplicate node, change activation) and by *social
+grafting*: neighbours in the shared world can copy a fragment of each other's
+wiring for an energy fee, gated by sociality/language genes — the same
+horizontal-sharing behaviour as memory sharing, one level up. Brains are
+evaluated by forward passes on symbol-stream chunks in the symbol market
+(accuracy pays energy; executed edges cost energy), so bigger brains must
+earn their compute. `scripts/run_evo_brain.py` runs this as a standalone
+experiment and exports the champion graph to `brains/evo_phone_brain.py`.
+The shared environment is unchanged: one grid world, climates, foraging,
+toxins, social memory sharing, reproduction with crossover/mutation — graph
+brains inherit through exactly the same reproduction as genome genes.
+
 ## 🗂️ Map of the repo
 ```
 evolution/
@@ -172,10 +192,12 @@ evolution/
   code_solver.py  programming primitives, GP search, hidden-test grading, champion code
   tiny_brain.py   trainable tiny neural LM whose architecture is decoded from the genome
   arch_brain.py   wiring-variable LM (mixers/depth are genes) + arch_search.py (evolution of wirings)
+  evo_brain.py    pure-evolution graph brains: proto-graphs, structural mutation, social grafting, forward-only fitness
   report.py       world/dashboard/docs snapshots (+ champion .py exports)
 dashboard/        observer UI (canvas world, inspector, charts, code gallery)
 server.py         live observer + stepper (stdlib only)
 scripts/
+  run_evo_brain.py  evolve graph brains with NO training; export champion to brains/
   run_local.py    evolve locally, persist snapshots
   run_shard.py    one Actions VM = one island of the one world
   merge_shards.py aggregator: 20 islands -> one world, committed state
