@@ -28,6 +28,7 @@ from typing import Dict, List, Optional
 
 from . import genome as G
 from .code_solver import TASK_LEVEL, TASK_NAMES, attempt_code_task, unlock_level
+from .tiny_brain import train_brain
 from .tasks import (curriculum_tier, make_arithmetic_task, make_maze,
                     make_sequence_task, sequence_score, solve_arithmetic,
                     solve_maze, solve_sequence)
@@ -43,7 +44,8 @@ DEFAULT_CONFIG = {
     "food_value_min": 5.0, "food_value_max": 11.0, "rich_food_value": 18.0,
     "toxin_damage": 16.0, "sequence_reward": 22.0, "arithmetic_reward": 18.0,
     "maze_reward": 28.0, "code_reward": 95.0, "code_partial_reward": 8.0,
-    "code_eval_cost": 0.014, "max_age_base": 9, "min_population_guard": 70,
+    "code_eval_cost": 0.014, "brain_reward": 90.0, "brain_steps_base": 70,
+    "brain_steps_scale": 1.0, "brain_eval_cost": 0.03, "max_age_base": 9, "min_population_guard": 70,
     "climates": ["plenty", "hidden_gardens", "toxin_bloom", "drought",
                  "task_festival", "winter", "hidden_gardens", "task_festival"],
 }
@@ -69,7 +71,7 @@ class World:
                  generation: int = 0, next_id: int = 1,
                  archive: Optional[List[Dict]] = None,
                  champions: Optional[List[Dict]] = None,
-                 id_offset: int = 0):
+                 id_offset: int = 0, brain_champion: Optional[Dict] = None):
         self.config = config
         self.rng = random.Random(seed)
         self.generation = generation
@@ -77,6 +79,7 @@ class World:
         self.id_offset = id_offset
         self.archive = archive or []
         self.champions = champions or []
+        self.brain_champion = brain_champion
         self.resources: List[Dict] = []
         self.history: List[Dict] = []
         self.last_climate = "plenty"
@@ -404,6 +407,48 @@ class World:
         return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok,
                 "tier": tier, "avg_intel_before_labour": avg_intel}
 
+    # ------------------------------------------------- symbol (tiny brain) market
+    def _symbol_market(self) -> Dict:
+        """Occasionally, top symbol-capable organisms train a tiny neural brain
+        on English/Python/C++ token streams.  Training costs energy per step;
+        the market pays for validation-accuracy improvement.  The best
+        brain-builder genome seen is kept as world.brain_champion and can be
+        retrained + exported for a phone (scripts/export_brain.py)."""
+        cfg, rng = self.config, self.rng
+        alive = [o for o in self.organisms if o["energy"] > 50
+                 and G.derived(o["genome"])["stage"] >= 2]
+        alive.sort(key=lambda o: (o["genome"].get("language", 0) + o["genome"].get("code", 0)
+                                  + o["genome"].get("abstraction", 0)), reverse=True)
+        trained = 0
+        best_acc = 0.0
+        for org in alive[:2]:
+            g = org["genome"]
+            steps = int(cfg.get("brain_steps_base", 70)
+                        * (0.6 + g.get("learning", 0) + g.get("tool_use", 0))
+                        * cfg.get("brain_steps_scale", 1.0))
+            steps = max(5, steps)
+            try:
+                _brain, metrics = train_brain(g, steps)
+            except Exception:
+                continue
+            d = G.derived(g)
+            cost = steps * cfg.get("brain_eval_cost", 0.03) * d["cost_factor"] / (0.75 + g.get("tool_use", 0))
+            gain = max(0.0, metrics["accuracy"] - metrics["accuracy_before"])
+            reward = cfg.get("brain_reward", 90.0) * gain + 25.0 * metrics["accuracy"]
+            org["energy"] += reward - cost
+            org["stats"]["spent"] = org["stats"].get("spent", 0.0) + cost
+            org["stats"]["rewards"] = org["stats"].get("rewards", 0.0) + reward
+            org["stats"]["brain_trained"] = org["stats"].get("brain_trained", 0) + 1
+            org["stats"]["brain_gain"] = org["stats"].get("brain_gain", 0.0) + reward
+            trained += 1
+            best_acc = max(best_acc, metrics["accuracy"])
+            record = {"gen": self.generation + 1, "org_id": org["id"],
+                      "genome": dict(g), "intelligence": round(d["intelligence"], 4),
+                      **metrics}
+            if self.brain_champion is None or metrics["accuracy"] > self.brain_champion.get("accuracy", -1):
+                self.brain_champion = record
+        return {"brain_trained": trained, "brain_best_accuracy_ppm": int(best_acc * 10000)}
+
     # ------------------------------------------------------- death & breeding
     def _select_and_breed(self) -> Dict:
         cfg, rng = self.config, self.rng
@@ -524,9 +569,10 @@ class World:
             o["_d"] = G.derived(o["genome"])
         forage = self._forage(climate)
         labour = self._labour()
+        symbol = self._symbol_market() if (self.generation + 1) % 5 == 0 else {"brain_trained": 0, "brain_best_accuracy_ppm": 0}
         demo = self._select_and_breed()
         self.generation += 1
-        row = self.stats_row(climate, {**forage, **labour, **demo})
+        row = self.stats_row(climate, {**forage, **labour, **symbol, **demo})
         self.history.append(row)
         return row
 
@@ -572,6 +618,7 @@ class World:
                 "config": self.config, "organisms": orgs,
                 "resources": [r for r in self.resources if not r.get("gone")],
                 "archive": self.archive, "champions": self.champions,
+                "brain_champion": self.brain_champion,
                 "history": self.history[-600:]}
 
     @classmethod
@@ -587,6 +634,7 @@ class World:
         w.id_offset = id_offset
         w.archive = copy.deepcopy(state.get("archive", []))
         w.champions = copy.deepcopy(state.get("champions", []))
+        w.brain_champion = copy.deepcopy(state.get("brain_champion"))
         w.resources = copy.deepcopy(state.get("resources", []))
         w.history = copy.deepcopy(state.get("history", []))
         w.last_climate = "plenty"

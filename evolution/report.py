@@ -47,6 +47,7 @@ def build_dashboard_data(state: Dict) -> Dict:
         "resources": state.get("resources", [])[:900],
         "history": history,
         "champions": state.get("champions", []),
+        "brain_champion": state.get("brain_champion"),
         "archive_top": state.get("archive", [])[:10],
         "stage_counts": stage_counts,
         "summary": summary,

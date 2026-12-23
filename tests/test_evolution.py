@@ -131,5 +131,53 @@ class CloudflareHostingTests(unittest.TestCase):
         self.assertIn("/dashboard_data.json", headers)
         self.assertIn("no-cache", headers)
 
+
+class TinyBrainTests(unittest.TestCase):
+    def test_brain_config_scales_with_genes(self):
+        from evolution.tiny_brain import brain_config
+        fresh = brain_config(G.initial_genome(random.Random(1)))
+        smart = brain_config(smart_genome())
+        self.assertLess(fresh["vocab_cap"], smart["vocab_cap"])
+        self.assertLess(fresh["context"], smart["context"])
+        self.assertLess(fresh["hidden"], smart["hidden"])
+
+    def test_brain_learns_toy_language(self):
+        from evolution.tiny_brain import TinyBrain, build_vocab, encode, tokenize
+        seqs = [tokenize("the cat sat on the mat"),
+                tokenize("the cat sat on the floor"),
+                tokenize("the dog sat on the mat")]
+        vocab = build_vocab(seqs, 50)
+        index = {t: i for i, t in enumerate(vocab)}
+        brain = TinyBrain(vocab, {"context": 3, "hidden": 12, "embed": 4, "lr": 0.15, "seed": 7})
+        ids = [encode(s, index) for s in seqs]
+        before = brain.evaluate(ids)
+        brain.train([(s, 1.0) for s in ids], 60)
+        after = brain.evaluate(ids)
+        self.assertGreater(after, before)
+
+    def test_brain_export_roundtrip(self):
+        from evolution.tiny_brain import TinyBrain, build_vocab, tokenize
+        seqs = [tokenize("def add(a, b): return a + b")]
+        vocab = build_vocab(seqs, 50)
+        brain = TinyBrain(vocab, {"context": 3, "hidden": 8, "embed": 4, "lr": 0.1, "seed": 3})
+        clone = TinyBrain.from_dict(brain.to_dict())
+        self.assertEqual([t for t, _ in brain.predict_top("def add(a,")], [t for t, _ in clone.predict_top("def add(a,")])
+
+    def test_symbol_market_creates_brain_champion(self):
+        cfg = load_config()
+        cfg["initial_population"] = 8
+        cfg["carrying_capacity"] = 30
+        cfg["grid_size"] = 16
+        cfg["brain_steps_scale"] = 0.08
+        world = World(cfg, seed=21)
+        org = world.organisms[0]
+        org["genome"] = smart_genome(learning=0.55, memory=0.58, planning=0.79,
+                                     abstraction=0.57, language=0.3, code=0.6, tool_use=0.58)
+        org["energy"] = 150.0
+        result = world._symbol_market()
+        self.assertGreaterEqual(result["brain_trained"], 1)
+        self.assertIsNotNone(world.brain_champion)
+        self.assertIn("vocab_size", world.brain_champion)
+
 if __name__ == "__main__":
     unittest.main()
