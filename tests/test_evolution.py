@@ -257,7 +257,7 @@ class GuardrailTests(unittest.TestCase):
         frame = capture_frame(world)
         self.assertTrue(frame)
         for row in frame:
-            self.assertEqual(len(row), 7)
+            self.assertEqual(len(row), 8)
             if row[0] < 0:  # predator row
                 self.assertEqual(row[3], 8)
             else:
@@ -364,6 +364,37 @@ class NeuronTests(unittest.TestCase):
         changed = [o for o in world.organisms
                    if o["id"] in start and o.get("neurons") != start[o["id"]]]
         self.assertTrue(changed)  # growth and/or pruning actually happened
+
+
+class NeuronBrainTests(unittest.TestCase):
+    def test_empty_graph_is_neutral(self):
+        from evolution.neuron_brain import evaluate_neural_graph, proto_graph
+        outs, fired = evaluate_neural_graph(proto_graph(), [0.5] * 6)
+        self.assertEqual(outs, [0.0] * 4)
+        self.assertEqual(fired, set())
+
+    def test_graph_ops_stay_valid(self):
+        from evolution.neuron_brain import grow_graph, mutate_graph, prune_graph, proto_graph, validate_graph
+        rng = random.Random(131)
+        g = proto_graph()
+        for _ in range(40):
+            g = grow_graph(g, {0, 1, 2}, rng) if rng.random() < 0.6 else mutate_graph(g, rng)
+            self.assertTrue(validate_graph(g))
+            if g["nodes"]:
+                g = prune_graph(g, set(), rng)
+                self.assertTrue(validate_graph(g))
+
+    def test_brains_grow_in_living_world(self):
+        cfg = load_config()
+        cfg["initial_population"] = 12
+        cfg["grid_size"] = 20
+        world = World(cfg, seed=132)
+        for o in world.organisms:
+            o["genome"] = {k: 0.85 for k in G.GENES}
+            o["energy"] = 200.0
+        world.run_generations(4)
+        self.assertTrue(all("neural_graph" in o for o in world.organisms))
+        self.assertTrue(any((o.get("neural_graph") or {}).get("nodes") for o in world.organisms))
 
 if __name__ == "__main__":
     unittest.main()

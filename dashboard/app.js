@@ -208,7 +208,7 @@ $("world").addEventListener("click", ev => {
       const act = ACT_ICON[FRAME_ACTS[row[3]]] || ACT_ICON.resting;
       const full = (DATA.organisms || []).find(o => o.id === row[0]);
       $("creatureInfo").textContent = `#${row[0]} · Stage ${row[4]} ${STAGE_NAMES[row[4]] || ""} · ${act[0]} ${act[1]}` +
-        (full ? ` · energy ${Math.round(full.energy)} · intelligence ${full.intelligence} · 🧠 ${row[6] != null ? row[6] : (full.neurons || 0)} neurons` : (row[6] != null ? ` · 🧠 ${row[6]} neurons` : ""));
+        (full ? ` · energy ${Math.round(full.energy)} · intelligence ${full.intelligence} · 🧠 ${row[6] != null ? row[6] : (full.neurons || 0)} neurons` : (row[6] != null ? ` · 🧠 ${row[6]} neurons` : "") + (row[7] ? ` · 🧬 ${row[7]} evolved neurons` : ""));
     }
     return;
   }
@@ -223,7 +223,7 @@ $("world").addEventListener("click", ev => {
     selected = best;
     const act = ACT_ICON[best.activity || "resting"] || ACT_ICON.resting;
     $("creatureInfo").textContent =
-      `#${best.id} · Stage ${best.stage} ${STAGE_NAMES[best.stage] || ""} · ${act[0]} ${act[1]} · energy ${Math.round(best.energy)} · intelligence ${best.intelligence} · 🧠 ${best.neurons || 0} neurons`;
+      `#${best.id} · Stage ${best.stage} ${STAGE_NAMES[best.stage] || ""} · ${act[0]} ${act[1]} · energy ${Math.round(best.energy)} · intelligence ${best.intelligence} · 🧠 ${best.neurons || 0} neurons${best.neural_nodes ? ` · 🧬 ${best.neural_nodes} evolved neurons` : ""}`;
   }
 });
 
