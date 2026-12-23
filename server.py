@@ -18,6 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from evolution.engine import World, load_config
 from evolution.report import append_trace, build_dashboard_data, write_snapshot
+from evolution_v2.report import build_v2_dashboard
+from evolution_v2.sandbox import WorldV2
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(ROOT, "world", "world_state.json")
@@ -39,6 +41,16 @@ WORLD = load_world()
 def dashboard_payload():
     with LOCK:
         return build_dashboard_data(WORLD.to_state())
+
+
+def v2_payload():
+    """Same-page v2 panel data, built from the committed v2 world state."""
+    path = os.path.join(ROOT, "v2_world", "state.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as fh:
+        world2 = WorldV2.from_state(json.load(fh), seed=42)
+    return build_v2_dashboard(world2)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -83,6 +95,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True, "generation": WORLD.generation, "pop": len(WORLD.organisms)})
         elif self.path in ("/world/dashboard_data.json", "/dashboard_data.json"):
             self._json(dashboard_payload())
+        elif self.path == "/v2_data.json":
+            payload2 = v2_payload()
+            if payload2 is None:
+                self._json({"error": "no v2 world yet"}, 404)
+            else:
+                self._json(payload2)
         elif self.path.startswith("/world/") and ".." not in self.path:
             self._file(os.path.join(ROOT, self.path.lstrip("/")))
         else:

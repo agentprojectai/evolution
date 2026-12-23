@@ -21,7 +21,22 @@ def _execute_ops(ops, x):
     for op in ops:
         steps += 1
         try:
-            if isinstance(v, list):
+            if isinstance(v, dict):
+                if op == "keys": v = list(v.keys())
+                elif op == "values": v = list(v.values())
+                elif op == "values_sum": v = sum(v.values())
+                elif op == "keys_count": v = len(v)
+                else: return None, steps, False
+            elif isinstance(v, str):
+                if op == "split_words": v = v.split()
+                elif op == "upper": v = v.upper()
+                elif op == "lower": v = v.lower()
+                elif op == "word_count": v = len(v.split())
+                elif op == "count_vowels": v = sum(1 for c in v if c in "aeiouAEIOU")
+                elif op == "chars": v = list(v)
+                elif op == "reverse_str": v = v[::-1]
+                else: return None, steps, False
+            elif isinstance(v, list):
                 if op == "filter_pos": v = [t for t in v if t > 0]
                 elif op == "filter_even": v = [t for t in v if t % 2 == 0]
                 elif op == "map_sq": v = [t * t for t in v]
@@ -29,6 +44,11 @@ def _execute_ops(ops, x):
                 elif op == "map_double": v = [2 * t for t in v]
                 elif op == "map_add1": v = [t + 1 for t in v]
                 elif op == "reverse": v = list(reversed(v))
+                elif op == "map_len": v = [len(t) for t in v]
+                elif op == "map_first": v = [(t[0] if isinstance(t, str) and t else "") for t in v]
+                elif op == "join_space": v = " ".join(str(t) for t in v)
+                elif op == "upper": v = [(t.upper() if isinstance(t, str) else t) for t in v]
+                elif op == "lower": v = [(t.lower() if isinstance(t, str) else t) for t in v]
                 elif op == "sum": v = sum(v)
                 elif op == "len": v = len(v)
                 elif op == "max": v = max(v) if v else 0

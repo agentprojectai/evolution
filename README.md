@@ -20,7 +20,11 @@ memory, neurons growing/pruning under an energy budget), and a population
 interacting in one sandbox builds *culture* (shared words and tested
 programs). The 20 GitHub VMs accelerate the evolution in silent blocks; the
 resulting model is then **frozen** to one small JSON and run standalone on
-the phone (`evolution_v2/phone.py`). Full design + kill-gates:
+the phone (`evolution_v2/phone.py`). v2 appears on **this same webpage**
+(a second panel fed by `docs/v2_data.json`: blueprint traits, culture,
+frozen phone size + held-out benchmark), evolves hourly on the same
+20-VM silent-block protocol, and includes text/dict tool jobs and
+bug-repair episodes. Full design + kill-gates:
 **[V2_DESIGN.md](V2_DESIGN.md)**. Run it: `python3 scripts/run_v2_local.py
 --reset --generations 20 --export phone_model.json`. Everything below
 describes the **v1 archive** (frozen at generation 316+, untouched by v2).

@@ -17,6 +17,7 @@ const ACT_ICON = {
 };
 const FRAME_ACTS = ["foraging", "pattern", "arithmetic", "maze", "coding", "fleeing", "sharing", "resting", "predator"];
 let DATA = null, LIVE = false, selected = null;
+let V2 = null;
 let FRAMES = null, playhead = 0, lastFi = -1, lastFrameGen = null;
 
 const esc = s => String(s || "").replace(/</g, "&lt;");
@@ -36,6 +37,7 @@ async function load() {
     loadFrames();
   }
   render();
+  loadV2().catch(() => {});
 }
 
 function drawStatic(t) {
@@ -141,6 +143,97 @@ function updateReplayStats(fi) {
     $("statPruned").textContent = pruned;
     $("statBornSub").textContent = `Born last season: ${born}`;
   }
+}
+
+
+async function loadV2() {
+  try {
+    const r = await fetch("v2_data.json");
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || d.format !== "v2-dashboard/1") return;
+    V2 = d;
+    renderV2();
+  } catch (e) { /* v2 snapshot not published yet — panel stays in loading state */ }
+}
+
+function drawV2Chart() {
+  const cv = $("v2Chart");
+  if (!cv) return;
+  const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  ctx.fillStyle = "#0b0f16"; ctx.fillRect(0, 0, W, H);
+  const hist = (V2 && V2.history) || [];
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  if (hist.length < 2) {
+    ctx.fillStyle = "#93a4bd"; ctx.font = "16px system-ui";
+    ctx.fillText("Collecting v2 history season by season…", 16, 32);
+    return;
+  }
+  const pad = 34, iw = W - pad * 2, ih = H - 56;
+  const line = (key, color) => {
+    const vals = hist.map(h => h[key] || 0);
+    const mx = Math.max(...vals, 1), mn = Math.min(...vals, 0);
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+    vals.forEach((v, i) => {
+      const x = pad + (i / (vals.length - 1)) * iw;
+      const y = pad + ih - ((v - mn) / (mx - mn || 1)) * ih;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    return mx;
+  };
+  const maxWins = line("wins", "#ffb454");
+  const maxNeurons = line("avg_neurons", "#5ec8ff");
+  ctx.font = "15px system-ui";
+  ctx.fillStyle = "#ffb454";
+  ctx.fillText(`wins / season (max ${Math.round(maxWins)})`, pad, 22);
+  ctx.fillStyle = "#5ec8ff";
+  ctx.fillText(`avg neurons per brain (max ${Math.round(maxNeurons)})`, pad + 270, 22);
+  ctx.fillStyle = "#93a4bd";
+  ctx.fillText(`gen ${hist[0].gen} → ${hist[hist.length - 1].gen}`, pad, H - 8);
+}
+
+function renderV2() {
+  if (!V2) return;
+  const sm = V2.summary || {};
+  $("v2Note").textContent = "Same world, second evolution: blueprints inherit, brains learn in a lifetime, culture is shared. Frozen best runs on the phone.";
+  $("v2Gen").textContent = V2.generation;
+  $("v2GenSub").textContent = `wins last season: ${sm.wins_last_season != null ? sm.wins_last_season : "–"}`;
+  $("v2Pop").textContent = V2.pop;
+  $("v2Neurons").textContent = sm.avg_neurons != null ? sm.avg_neurons : "–";
+  $("v2NeuronsSub").textContent = sm.avg_max_neurons_bp != null ? `blueprint budget avg ${sm.avg_max_neurons_bp}` : "";
+  $("v2Culture").textContent = (sm.culture_words || 0) + (sm.culture_procedures || 0);
+  $("v2CultureSub").textContent = `${sm.culture_words || 0} words · ${sm.culture_procedures || 0} programs`;
+  const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const traits = [
+    ["🎯 learn rate", pct(sm.avg_learn_rate)],
+    ["🧩 pattern context", sm.avg_pattern_context != null ? sm.avg_pattern_context : "–"],
+    ["➗ numeric generaliser", pct(sm.avg_generalizer)],
+    ["🌱 plasticity", pct(sm.avg_plasticity)],
+    ["🤝 sociality", pct(sm.avg_social)],
+    ["⚙️ program steps in blueprint", sm.avg_procedure_steps != null ? sm.avg_procedure_steps : "–"],
+  ];
+  $("v2Traits").innerHTML = traits.map(([k, v]) => `<span class="countchip">${k} · <b>${v}</b></span>`).join("");
+  const ph = V2.phone;
+  if (ph) {
+    const bm = ph.benchmark || {};
+    const kb = ph.size_bytes != null ? (ph.size_bytes / 1024).toFixed(1) + " KB" : "?";
+    $("v2Phone").innerHTML =
+      `📱 <b>Frozen phone model</b> (agent #${ph.agent_id}): <b>${kb}</b> · ` +
+      `held-out code tasks <b>${bm.tasks_passed}/${bm.tasks_total}</b> ` +
+      `(${bm.inputs_passed}/${bm.inputs_total} unseen inputs) · ` +
+      `words known: ${ph.words_known} · programs: ${esc((ph.procedures_known || []).join(", ") || "none yet")}`;
+  } else {
+    $("v2Phone").textContent = "📱 No frozen phone model yet — the first v2 block is still running.";
+  }
+  const cul = V2.culture || {};
+  const proLines = Object.entries(cul.procedures || {}).map(([n, e]) =>
+    `<div><b>${esc(n)}</b> = ${esc((e.ops || []).join(" → "))} <span class="dim">(support ${e.support})</span></div>`).join("");
+  const lexLines = Object.entries(cul.lexicon_supports || {}).map(([m, sup]) =>
+    `<div>word <b>${esc(m)}</b> <span class="dim">(support ${sup})</span></div>`).join("");
+  $("v2CultureList").innerHTML =
+    (proLines || "<div>No shared programs yet.</div>") + (lexLines || "<div>No invented words yet.</div>");
+  drawV2Chart();
 }
 
 function render() {
