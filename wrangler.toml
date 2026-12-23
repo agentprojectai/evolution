@@ -20,4 +20,4 @@ pages_build_output_dir = "./docs"
 
 [assets]
 directory = "./docs"
-binding = "ASSETS"
+binding = "STATIC_ASSETS"

@@ -121,7 +121,7 @@ class CloudflareHostingTests(unittest.TestCase):
         # Workers Builds path (`wrangler deploy`): worker entry + assets dir
         self.assertIn('main = "worker.js"', wrangler)
         self.assertIn('directory = "./docs"', wrangler)
-        self.assertIn('binding = "ASSETS"', wrangler)
+        self.assertIn('binding = "STATIC_ASSETS"', wrangler)
         self.assertTrue(os.path.exists(os.path.join(root, "worker.js")))
         self.assertTrue(os.path.exists(os.path.join(root, "docs", "index.html")))
 

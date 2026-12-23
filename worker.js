@@ -6,9 +6,9 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const res = await env.ASSETS.fetch(request);
+    const res = await env.STATIC_ASSETS.fetch(request);
     if (res.status === 404 && !url.pathname.includes(".")) {
-      return env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
+      return env.STATIC_ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
     }
     return res;
   },
