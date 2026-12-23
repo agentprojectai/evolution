@@ -14,7 +14,7 @@ const GENE_ORDER = ["perception", "learning", "memory", "planning", "abstraction
 const SPEEDS = [1700, 950, 480, 200];
 const POLL_MS = 10000;
 
-let DATA = null, LIVE = false, lastFetchAt = 0, lastGen = -1;
+let DATA = null, LIVE = false, lastFetchAt = 0, lastGen = -1, lastGenChangeAt = Date.now();
 let WORKING_SRC = null;  // remembered data URL — one probe, then straight to it
 let selectedId = null, highlightStage = -1, colorMode = "stage";
 let playing = false, playTimer = null;
@@ -89,6 +89,7 @@ async function pollOnce() {
   }
   lastFetchAt = Date.now();
   const genChanged = fresh.generation !== lastGen;
+  if (genChanged) lastGenChangeAt = Date.now();
   if (genChanged && DATA) startAnim(DATA.organisms, fresh.organisms);
   DATA = fresh;
   if (genChanged) { lastGen = fresh.generation; }
@@ -275,7 +276,7 @@ function render() {
   $("pollGen").textContent = "generation " + DATA.generation + (LIVE ? " · live server" : " · Pages snapshot");
   $("modeNote").textContent = LIVE
     ? "Live-server mode: Run/Step/Reset drive the real engine in server.py. This same page on GitHub Pages is read-only and polls each Actions-committed snapshot."
-    : "GitHub Pages mode: read-only live polling of the snapshot committed by the latest 20-VM Actions run. To step the world live, run server.py locally (see repo README).";
+    : "Cloudflare/GitHub Pages mode: read-only polling of the snapshot committed by the latest 20-VM Actions block. Positions jump when a block reports back — between blocks the world is frozen here by design (the VMs evolve in silence). To step the world live, run server.py locally (see repo README).";
   for (const id of ["btnPlay", "btnStep", "btnStep5", "btnReset"]) $(id).disabled = !LIVE;
   drawWorld(performance.now()); drawChart(); renderStages(); renderInspector(); renderChampions(); renderHistory();
 }
@@ -340,10 +341,13 @@ document.addEventListener("keydown", ev => {
 
 /* -------------------------------------------------- poll loop + status tick */
 setInterval(() => {
-  if (!lastFetchAt) return;
-  const ago = Math.round((Date.now() - lastFetchAt) / 1000);
-  if (DATA) $("pollStatus").textContent =
-    `polling the sandbox every ${POLL_MS / 1000}s · last update ${ago}s ago · ${DATA.organisms.length} organisms on screen`;
+  if (!lastFetchAt || !DATA) return;
+  const unchanged = Math.max(0, Math.round((Date.now() - lastGenChangeAt) / 1000));
+  const dur = unchanged < 90 ? unchanged + "s" : Math.round(unchanged / 60) + " min";
+  $("pollStatus").textContent =
+    `polling every ${POLL_MS / 1000}s · generation ${DATA.generation} unchanged for ${dur} · ` +
+    (LIVE ? "live server stepping" : "waiting for the next 20-VM block to report back") +
+    ` · ${DATA.organisms.length} organisms`;
 }, 1000);
 setInterval(() => { if (!playing) drawWorld(performance.now()); }, 1200);
 
