@@ -131,6 +131,8 @@ function updateReplayStats(fi) {
   $("statStage").textContent = "Stage " + maxStage;
   $("statStageSub").textContent = `${STAGE_NAMES[maxStage] || ""} · most creatures: Stage ${most} (${sc[most] || 0})`;
   $("statPop").textContent = frame.length;
+  const _ints = frame.filter(r => r[5] != null).map(r => r[5]);
+  if (_ints.length) $("statIntel").textContent = (_ints.reduce((a, b) => a + b, 0) / _ints.length / 100).toFixed(4);
   if (fi > 0) {
     const prev = new Set(F[fi - 1].filter(r => r[0] > 0).map(r => r[0])), ids = new Set(frame.map(r => r[0]));
     let born = 0, pruned = 0;
@@ -159,7 +161,9 @@ function render() {
     : (STAGE_NAMES[maxStage] || "");
 
   $("statPop").textContent = s.pop != null ? s.pop : "–";
-  $("statPopSub").textContent = s.avg_intelligence != null ? `avg intelligence ${s.avg_intelligence}` : "";
+  $("statPopSub").textContent = DATA.config && DATA.config.carrying_capacity ? `capacity ${DATA.config.carrying_capacity}` : "";
+  $("statIntel").textContent = s.avg_intelligence != null ? s.avg_intelligence : "–";
+  $("statIntelSub").textContent = s.max_intelligence != null ? `smartest creature: ${s.max_intelligence}` : "";
 
   const hist = DATA.history || [];
   const last = hist.slice(-1)[0] || {};

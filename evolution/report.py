@@ -21,9 +21,10 @@ def capture_frame(world) -> List[List]:
     for o in world.organisms:
         act = o.get("activity", "resting")
         code = FRAME_ACTS.index(act) if act in FRAME_ACTS else 6
-        frame.append([o["id"], o["x"], o["y"], code, G.derived(o["genome"])["stage"]])
+        _d = G.derived(o["genome"])
+        frame.append([o["id"], o["x"], o["y"], code, _d["stage"], int(round(_d["intelligence"] * 100))])
     for p in getattr(world, "predators", []):
-        frame.append([-p["id"], p["x"], p["y"], 8, 0])  # negative id = predator row
+        frame.append([-p["id"], p["x"], p["y"], 8, 0, 0])  # negative id = predator row
     return frame
 
 
