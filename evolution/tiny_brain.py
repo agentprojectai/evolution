@@ -295,44 +295,44 @@ class TinyBrain:
         return brain
 
 
-def prepare_data(genome: Dict, corpus_dir: str = None):
-    """Build (vocab, train_streams, val_streams, stream_weights) for a genome.
-
-    Corpus streams are split 85/15 (train/holdout).  Augmented template
-    streams join whichever stream the genome trains on.  Weights follow the
-    language/code genes: language buys English, code buys Python+C++.
-    """
-    cfg = brain_config(genome)
+def prepare_data_for_params(vocab_cap, seed, weights_map, aug_total, corpus_dir=None):
+    """Shared data prep: vocab + 85/15 train/val token-id streams.
+    weights_map: per-stream sampling weights (english/python/cpp).
+    aug_total: TOTAL sampling weight shared by all augmented template streams."""
     files = load_streams(corpus_dir)
-    aug_rng = random.Random(cfg["seed"] + 77)
+    aug_rng = random.Random(seed + 77)
     augmented = augmented_streams(aug_rng, per_kind=40)
-    all_tokens = list(files.values()) + augmented
-    vocab = build_vocab(all_tokens, cfg["vocab_cap"])
+    vocab = build_vocab(list(files.values()) + augmented, vocab_cap)
     index = {t: i for i, t in enumerate(vocab)}
 
     def split(ids):
         cut = max(1, int(len(ids) * 0.85))
         return ids[:cut], ids[cut:]
 
-    weights_map = {
-        "english": 0.4 + genome.get("language", 0) * 1.6,
-        "python": 0.25 + genome.get("code", 0) * 1.1,
-        "cpp": 0.2 + genome.get("code", 0) * 0.9,
-    }
     train_streams, val_streams = [], []
     for name, toks in files.items():
         tr, va = split(encode(toks, index))
         train_streams.append((tr, weights_map.get(name, 0.3)))
         val_streams.append(va)
-    # Augmented templates share ONE total weight (not one per sequence),
-    # otherwise hundreds of template streams would drown out the corpora.
-    aug_total = 1.2 + (genome.get("language", 0) + genome.get("code", 0)) * 0.8
     aug_w = aug_total / max(1, len(augmented))
     for seq in augmented:
-        ids = encode(seq, index)
-        tr, va = split(ids)
+        tr, va = split(encode(seq, index))
         train_streams.append((tr, aug_w))
         val_streams.append(va)
+    return vocab, train_streams, val_streams
+
+
+def prepare_data(genome: Dict, corpus_dir: str = None):
+    """(vocab, train_streams, val_streams, cfg) for a genome's brain-builder."""
+    cfg = brain_config(genome)
+    weights_map = {
+        "english": 0.4 + genome.get("language", 0) * 1.6,
+        "python": 0.25 + genome.get("code", 0) * 1.1,
+        "cpp": 0.2 + genome.get("code", 0) * 0.9,
+    }
+    aug_total = 1.2 + (genome.get("language", 0) + genome.get("code", 0)) * 0.8
+    vocab, train_streams, val_streams = prepare_data_for_params(
+        cfg["vocab_cap"], cfg["seed"], weights_map, aug_total, corpus_dir)
     return vocab, train_streams, val_streams, cfg
 
 
