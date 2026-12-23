@@ -32,7 +32,7 @@ from .tasks import (curriculum_tier, make_arithmetic_task, make_maze,
                     make_sequence_task, sequence_score, solve_arithmetic,
                     solve_maze, solve_sequence)
 
-ACTIVITY_PRIORITY = ["coding", "maze", "arithmetic", "pattern", "sharing", "foraging", "resting"]
+ACTIVITY_PRIORITY = ["coding", "maze", "arithmetic", "pattern", "fleeing", "sharing", "foraging", "resting"]
 
 
 DEFAULT_CONFIG = {
@@ -46,7 +46,9 @@ DEFAULT_CONFIG = {
     "food_value_min": 5.0, "food_value_max": 11.0, "rich_food_value": 18.0,
     "toxin_damage": 16.0, "sequence_reward": 22.0, "arithmetic_reward": 18.0,
     "maze_reward": 28.0, "code_reward": 95.0, "code_partial_reward": 8.0,
-    "code_eval_cost": 0.014, "code_overfit_penalty": 14.0, "max_age_base": 9, "min_population_guard": 70,
+    "code_eval_cost": 0.014, "code_overfit_penalty": 14.0,
+    "predator_cap": 40, "predator_meal": 32.0, "predator_repro_energy": 130.0,
+    "initial_predators": 0, "max_age_base": 9, "min_population_guard": 70,
     "climates": ["plenty", "hidden_gardens", "toxin_bloom", "drought",
                  "task_festival", "winter", "hidden_gardens", "task_festival"],
 }
@@ -72,7 +74,8 @@ class World:
                  generation: int = 0, next_id: int = 1,
                  archive: Optional[List[Dict]] = None,
                  champions: Optional[List[Dict]] = None,
-                 id_offset: int = 0):
+                 id_offset: int = 0, predators: Optional[List[Dict]] = None,
+                 pred_next_id: int = 1):
         self.config = config
         self.rng = random.Random(seed)
         self.generation = generation
@@ -81,6 +84,8 @@ class World:
         self.archive = archive or []
         self.champions = champions or []
         self.resources: List[Dict] = []
+        self.predators = []
+        self.pred_next_id = 1
         self._act_counts = {}
         self.history: List[Dict] = []
         self.last_climate = "plenty"
@@ -95,11 +100,85 @@ class World:
                 org["lineage"] = i + 1
                 org["age"] = self.rng.randrange(0, 3)
             self.next_id = config["initial_population"] + 1 + id_offset
+            _np = int(self.config.get("initial_predators", 0) or 0)
+            if _np <= 0:
+                _np = max(3, self.config["initial_population"] // 30)
+            for _ in range(_np):
+                self.predators.append(self._new_predator(self.rng.randrange(config["grid_size"]), self.rng.randrange(config["grid_size"])))
         else:
             self.organisms = copy.deepcopy(organisms)
+            self.predators = copy.deepcopy(predators) if predators else []
+            if pred_next_id > 1:
+                self.pred_next_id = pred_next_id
 
 
     # ------------------------------------------------------------------ util
+    def _new_predator(self, x, y, parent=None) -> Dict:
+        """A predator with evolving traits (perception/strength/lifespan).
+        Offspring inherit mutated traits — hunting pressure evolves too."""
+        rng = self.rng
+        if parent:
+            per = min(9.0, max(2.0, parent["perception"] * rng.uniform(0.85, 1.18)))
+            stre = min(18.0, max(4.0, parent["strength"] * rng.uniform(0.85, 1.18)))
+            rob = min(30.0, max(5.0, parent["robustness"] * rng.uniform(0.85, 1.18)))
+        else:
+            per, stre, rob = rng.uniform(3, 7), rng.uniform(6, 13), rng.uniform(10, 20)
+        pid = getattr(self, "pred_next_id", 1)
+        self.pred_next_id = pid + 1
+        return {"id": pid, "x": int(x), "y": int(y), "energy": 60.0, "age": 0,
+                "perception": per, "strength": stre, "robustness": rob}
+
+    def _predators_step(self) -> int:
+        """Predators hunt once per tick: move toward the nearest prey they
+        can perceive, bite every third tick (grouped prey mob attackers, so
+        damage falls with nearby allies; robust prey shrug bites off), eat
+        kills, starve, age, and reproduce when energy is plentiful."""
+        predators = getattr(self, "predators", None)
+        if not predators:
+            return 0
+        cfg, size = self.config, self.config["grid_size"]
+        kills = 0
+        survivors = []
+        for p in predators:
+            p["age"] = p.get("age", 0) + 1
+            p["energy"] -= 0.12
+            best, bd = None, None
+            for o in self.organisms:
+                if o["energy"] <= 0:
+                    continue
+                d = abs(o["x"] - p["x"]) + abs(o["y"] - p["y"])
+                if bd is None or d < bd:
+                    bd, best = d, o
+            if best is not None and bd <= p["perception"]:
+                if bd > 1:
+                    if abs(best["x"] - p["x"]) >= abs(best["y"] - p["y"]):
+                        p["x"] += 1 if best["x"] > p["x"] else -1
+                    else:
+                        p["y"] += 1 if best["y"] > p["y"] else -1
+                    p["x"] = min(size - 1, max(0, p["x"]))
+                    p["y"] = min(size - 1, max(0, p["y"]))
+                elif p["age"] % 3 == 2:
+                    allies = sum(1 for o in self.organisms
+                                 if o is not best and o["energy"] > 0
+                                 and abs(o["x"] - best["x"]) + abs(o["y"] - best["y"]) <= 2)
+                    dmg = p["strength"] * (1.0 - 0.6 * best["genome"].get("robustness", 0)) / (1.0 + 0.35 * allies)
+                    best["energy"] -= dmg
+                    best["stats"]["hurt_by_predator"] = best["stats"].get("hurt_by_predator", 0) + 1
+                    if best["energy"] <= 0:
+                        p["energy"] += cfg.get("predator_meal", 32.0)
+                        kills += 1
+            if p["energy"] <= 0 or p["age"] > (8 + p.get("robustness", 10)) * cfg.get("ticks_per_season", 28):
+                continue
+            survivors.append(p)
+            if (p["energy"] >= cfg.get("predator_repro_energy", 130.0)
+                    and len(self.predators) < cfg.get("predator_cap", 40)):
+                p["energy"] *= 0.5
+                baby = self._new_predator(p["x"], p["y"], parent=p)
+                baby["energy"] = p["energy"]
+                survivors.append(baby)
+        self.predators = survivors
+        return kills
+
     def _bump_activity(self, org: Dict, kind: str) -> None:
         """Record what this organism actually did this season (for the UI)."""
         counts_all = getattr(self, "_act_counts", None)
@@ -183,6 +262,7 @@ class World:
         self._spawn_resources(climate)
         bucket_size = 6
         deaths = 0
+        predator_kills = 0
         for tick in range(cfg["ticks_per_season"]):
             # spatial buckets rebuilt each tick (positions changed)
             rbuckets: Dict[tuple, List[Dict]] = {}
@@ -274,6 +354,49 @@ class World:
                     if not here:
                         org["memory"] = [m for m in org["memory"] if (m[0], m[1]) != target]
                         target = None
+                # ----- predator warning: flee, remember danger, warn neighbours
+                _pred = None
+                _flee_r = 2.0 + 6.0 * g.get("perception", 0)
+                for _p in getattr(self, "predators", []):
+                    _d = abs(_p["x"] - org["x"]) + abs(_p["y"] - org["y"])
+                    if _d <= _flee_r and (_pred is None or _d < _pred[0]):
+                        _pred = (_d, _p)
+                if _pred is not None:
+                    _p = _pred[1]
+                    _dx = org["x"] - _p["x"]
+                    _dy = org["y"] - _p["y"]
+                    _sx = (1 if _dx > 0 else -1) if _dx != 0 and abs(_dx) >= abs(_dy) else 0
+                    _sy = (1 if _dy > 0 else -1) if _dy != 0 and abs(_dy) > abs(_dx) else 0
+                    if _sx == 0 and _sy == 0:
+                        _sx = 1
+                    target = (min(size - 1, max(0, org["x"] + 3 * _sx)),
+                              min(size - 1, max(0, org["y"] + 3 * _sy)))
+                    self._bump_activity(org, "fleeing")
+                    _sprint = 0.6 * d["cost_factor"]
+                    org["energy"] -= _sprint
+                    org["stats"]["spent"] += _sprint
+                    if slots > 0:
+                        _danger = [_p["x"], _p["y"], -20.0, 0]
+                        org["memory"][:] = [m for m in org["memory"] if abs(m[0] - _p["x"]) + abs(m[1] - _p["y"]) > 2]
+                        org["memory"].append(_danger)
+                        org["memory"].sort(key=lambda m: -m[2])
+                        del org["memory"][slots:]
+                        if _danger not in org["memory"]:
+                            org["memory"][-1:] = [_danger]
+                    if g.get("sociality", 0) > 0.3:
+                        for o in obuckets.get((org["x"] // bucket_size, org["y"] // bucket_size), []):
+                            if o is org or o["energy"] <= 0:
+                                continue
+                            if abs(o["x"] - org["x"]) + abs(o["y"] - org["y"]) <= 3:
+                                _cap = G.derived(o["genome"])["memory_slots"]
+                                if _cap > 0:
+                                    _dm = [_p["x"], _p["y"], -20.0, 0]
+                                    o["memory"][:] = [m for m in o["memory"] if abs(m[0] - _p["x"]) + abs(m[1] - _p["y"]) > 2]
+                                    o["memory"].append(_dm)
+                                    o["memory"].sort(key=lambda m: -m[2])
+                                    del o["memory"][_cap:]
+                                    if _dm not in o["memory"]:
+                                        o["memory"][-1:] = [_dm]
                 # ----- move (planning depth = lookahead avoiding known toxins)
                 if target is not None:
                     best_move, best_score = (org["x"], org["y"]), -1e18
@@ -331,12 +454,13 @@ class World:
                 if org["energy"] <= 0:
                     deaths += 1
             # forget far memories slowly (learning organisms refresh them)
+            predator_kills += self._predators_step()
             if tick % 7 == 6:
                 for org in self.organisms:
                     if org["memory"] and org["genome"].get("learning", 0) < 0.15:
                         org["memory"] = org["memory"][:-1]
         self.resources = [r for r in self.resources if not r["gone"]]
-        return {"starved": deaths}
+        return {"predator_kills": predator_kills, "starved": deaths}
 
     # --------------------------------------------------------------- lab work
     def _labour(self) -> Dict:
@@ -626,11 +750,13 @@ class World:
                 "config": self.config, "organisms": orgs,
                 "resources": [r for r in self.resources if not r.get("gone")],
                 "archive": self.archive, "champions": self.champions,
+                "predators": self.predators, "pred_next_id": getattr(self, "pred_next_id", 1),
                 "history": self.history[-600:]}
 
     @classmethod
     def from_state(cls, state: Dict, seed: Optional[int] = None,
-                   organisms: Optional[List[Dict]] = None, id_offset: int = 0) -> "World":
+                   organisms: Optional[List[Dict]] = None, id_offset: int = 0,
+                   predators: Optional[List[Dict]] = None) -> "World":
         cfg = dict(DEFAULT_CONFIG)
         cfg.update(state.get("config") or {})
         w = cls.__new__(cls)
@@ -645,6 +771,12 @@ class World:
         w.history = copy.deepcopy(state.get("history", []))
         w.last_climate = "plenty"
         w._act_counts = {}
+        w.predators = copy.deepcopy(predators if predators is not None else state.get("predators", []))
+        w.pred_next_id = int(state.get("pred_next_id", 1)) + (id_offset or 0)
+        if predators is None and "predators" not in state:
+            _np = max(3, len(state.get("organisms", [])) // 30)
+            for _ in range(_np):
+                w.predators.append(w._new_predator(w.rng.randrange(cfg["grid_size"]), w.rng.randrange(cfg["grid_size"])))
         w.organisms = copy.deepcopy(organisms if organisms is not None else state.get("organisms", []))
         return w
 

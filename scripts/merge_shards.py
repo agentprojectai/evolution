@@ -152,12 +152,24 @@ def main():
             "merged_shards": len(rows_i),
         })
 
+    pred_pool, _seen_pred = [], set()
+    for _s in shards:
+        for _p in _s.get("predators", []):
+            if _p["id"] not in _seen_pred:
+                _seen_pred.add(_p["id"])
+                pred_pool.append(_p)
+    _pcap = int(cfg.get("predator_cap", 40))
+    if len(pred_pool) > _pcap:
+        pred_pool.sort(key=lambda p: -p.get("energy", 0))
+        pred_pool = pred_pool[:_pcap]
     archive.sort(key=lambda e: -(e.get("intelligence", 0) + e.get("genome", {}).get("metabolism", 0) * 0.4))
     state = dict(base)
     state.update({"generation": new_generation, "next_id": next_id + 5_000_000,
                   "organisms": survivors, "archive": archive[:60],
                   "champions": sorted(champions_by_task.values(), key=lambda c: c["gen"]),
-                  "config": cfg, "resources": []})
+                  "config": cfg, "resources": [],
+                  "predators": pred_pool,
+                  "pred_next_id": max([p["id"] for p in pred_pool] + [int(base.get("pred_next_id", 1)), 20_000_000]) + 1})
     state["history"] = (base.get("history", []) + merged_rows)[-600:]
 
     data = write_snapshot(".", state)
