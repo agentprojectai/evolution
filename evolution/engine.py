@@ -69,6 +69,30 @@ def fresh_stats() -> Dict:
             "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0, "social": 0}
 
 
+def initial_neurons(genome: Dict) -> int:
+    """Starting neuron pool for a newborn, sized by inherited genes."""
+    return max(4, int(round(4 + genome.get("memory", 0) * 18
+                            + genome.get("learning", 0) * 14
+                            + genome.get("abstraction", 0) * 10)))
+
+
+def neuron_factor(neurons: int) -> float:
+    """Thinking multiplier from pool size (log-scaled, capped): more
+    neurons help with diminishing returns — and upkeep, charged in
+    _labour, prunes pools that do not pay for themselves."""
+    return min(1.25, max(0.85, 0.85 + 0.07 * math.log2(max(1, int(neurons)))))
+
+
+def effective_genome(genome: Dict, neurons: int) -> Dict:
+    """Genome as experienced by this season's brain jobs: thinking genes
+    scaled by the neuron pool. Non-thinking genes are untouched."""
+    f = neuron_factor(neurons)
+    eff = dict(genome)
+    for k in ("perception", "learning", "memory", "planning", "abstraction", "language", "code", "tool_use"):
+        eff[k] = min(1.0, genome.get(k, 0.0) * f)
+    return eff
+
+
 class World:
     def __init__(self, config: Dict, seed: int, organisms: Optional[List[Dict]] = None,
                  generation: int = 0, next_id: int = 1,
@@ -107,6 +131,8 @@ class World:
                 self.predators.append(self._new_predator(self.rng.randrange(config["grid_size"]), self.rng.randrange(config["grid_size"])))
         else:
             self.organisms = copy.deepcopy(organisms)
+            for _o in self.organisms:
+                _o.setdefault("neurons", initial_neurons(_o["genome"]))
             self.predators = copy.deepcopy(predators) if predators else []
             if pred_next_id > 1:
                 self.pred_next_id = pred_next_id
@@ -211,6 +237,7 @@ class World:
             "stats": fresh_stats(),
             "parent_id": parent["id"] if parent else None,
             "activity": "resting",
+            "neurons": initial_neurons(genome_dict) + self.rng.randint(0, 3),
         }
 
     def fitness(self, org: Dict) -> float:
@@ -469,18 +496,20 @@ class World:
         if not alive:
             return {"tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0}
         avg_intel = sum(G.derived(o["genome"])["intelligence"] for o in alive) / len(alive)
+        wins_start = {o["id"]: o["stats"].get("tasks_won", 0) + o["stats"].get("code_ok", 0) for o in alive}
         tier = curriculum_tier(avg_intel)
         tasks_won = code_tried = code_ok = code_rejected = code_overfit = 0
 
         for org in alive:
             g = org["genome"]
             d = G.derived(g)
+            g_eff = effective_genome(g, org.get("neurons", 8))
             cf = d["cost_factor"] * (1.0 - 0.25 * g.get("tool_use", 0))
             # sequence prediction market
             if org["energy"] > 8:
                 task = make_sequence_task(rng, avg_intel)
                 self._bump_activity(org, "pattern")
-                pred, steps = solve_sequence(task["shown"], g, rng)
+                pred, steps = solve_sequence(task["shown"], g_eff, rng)
                 score = sequence_score(pred, task["answer"])
                 reward = cfg["sequence_reward"] * max(0.0, score - 0.20) / 0.80 * (0.75 + 0.22 * tier)  # pay for skill above baseline
                 cost = steps * cfg["think_cost_per_step"] * cf
@@ -495,7 +524,7 @@ class World:
             if tier >= 1 and org["energy"] > 8 and g.get("planning", 0) > 0.05:
                 task = make_arithmetic_task(rng, avg_intel)
                 self._bump_activity(org, "arithmetic")
-                got, steps = solve_arithmetic(task, g)
+                got, steps = solve_arithmetic(task, g_eff)
                 score = 1.0 if got == task["answer"] else 0.25
                 reward = cfg["arithmetic_reward"] * score * (0.8 + 0.2 * tier)
                 cost = steps * cfg["think_cost_per_step"] * cf * 1.4
@@ -510,7 +539,7 @@ class World:
             if tier >= 1 and org["energy"] > 10 and (self.generation % 2 == 0 or g.get("planning", 0) > 0.3):
                 maze = make_maze(rng)
                 self._bump_activity(org, "maze")
-                score, steps = solve_maze(maze, g)
+                score, steps = solve_maze(maze, g_eff)
                 reward = cfg["maze_reward"] * score
                 cost = steps * cfg["think_cost_per_step"] * cf * 0.55
                 org["energy"] += reward - cost
@@ -531,11 +560,12 @@ class World:
         solved_tasks = {c["task"] for c in self.champions if c.get("ok", True)}
         for org in eligible[:8]:
             g = org["genome"]
-            level = unlock_level(g)
+            g_eff = effective_genome(g, org.get("neurons", 8))
+            level = unlock_level(g_eff)
             open_tasks = [t for t in TASK_NAMES if TASK_LEVEL[t] <= level]
             fresh = [t for t in open_tasks if t not in solved_tasks]
             task_name = rng.choice(fresh if fresh and rng.random() < 0.8 else open_tasks)
-            result = attempt_code_task(g, task_name, rng)
+            result = attempt_code_task(g_eff, task_name, rng)
             self._bump_activity(org, "coding")
             code_tried += 1
             org["stats"]["code_tried"] += 1
@@ -576,6 +606,27 @@ class World:
                 org["energy"] += cfg["code_partial_reward"] * result.get("visible_score", 0)
             if org["energy"] <= 0:
                 break
+        # ----- neuron plasticity: upkeep always; growth bought by wins
+        # (learning-gated, energy-priced); pruning from disuse/stress.
+        # Pools therefore track what this creature actually uses.
+        for org in self.organisms:
+            if org["energy"] <= 0:
+                continue
+            _cf = G.derived(org["genome"])["cost_factor"]
+            _n = int(org.get("neurons", 8))
+            org["energy"] -= _n * 0.02 * _cf  # upkeep per neuron
+            _wins = (org["stats"].get("tasks_won", 0) + org["stats"].get("code_ok", 0)
+                     - wins_start.get(org["id"], 0))
+            _learn = org["genome"].get("learning", 0)
+            for _ in range(max(0, _wins)):
+                if rng.random() < 0.15 + 0.55 * _learn and org["energy"] > 55 and _n < 220:
+                    org["energy"] -= 3.0 * _cf  # investment: grow a neuron
+                    _n += 1
+            if _wins == 0 and _n > 4:
+                _n -= max(1, _n // 12)  # disuse pruning
+            if org["energy"] < 25 and _n > 4:
+                _n -= max(1, _n // 10)  # stress pruning
+            org["neurons"] = max(4, _n)
         return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok, "code_rejected": code_rejected, "code_overfit": code_overfit,
                 "tier": tier, "avg_intel_before_labour": avg_intel}
 
@@ -778,6 +829,8 @@ class World:
             for _ in range(_np):
                 w.predators.append(w._new_predator(w.rng.randrange(cfg["grid_size"]), w.rng.randrange(cfg["grid_size"])))
         w.organisms = copy.deepcopy(organisms if organisms is not None else state.get("organisms", []))
+        for _o in w.organisms:
+            _o.setdefault("neurons", initial_neurons(_o["genome"]))
         return w
 
 

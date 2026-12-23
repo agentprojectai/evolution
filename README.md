@@ -17,6 +17,13 @@ build from nothing.
   fertility. A newborn founder has all the thinking ones at **0**.
 - **Intelligence** is a score made from those genes. There are 7 life stages,
   from *Reflex cell* (stage 0) to *Agentic coder* (stage 6).
+- **Neurons grow and prune with learning.** Each creature carries a neuron
+  pool sized at birth by its memory/learning/abstraction genes. Winning paid
+  brain jobs can grow the pool (gated by the learning gene, paid in energy);
+  useless neurons are pruned in idle or hungry seasons, and every neuron
+  costs upkeep. Bigger pools think a little better (log-scaled, capped) —
+  so selection favours creatures whose brains pay for themselves. Pools are
+  added additively to existing saves and only act from the next season.
 - **Energy is life.** Creatures earn it by finding food and finishing paid
   jobs. They spend it on staying alive, moving, sensing, and thinking —
   smarter brains cost more per moment, so wasteful thinkers starve.

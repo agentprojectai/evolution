@@ -116,6 +116,7 @@ def main():
                       "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0, "social": 0},
             "parent_id": p1["id"],
             "activity": "resting",
+            "neurons": max(4, round(4 + baby_genome.get("memory", 0) * 18 + baby_genome.get("learning", 0) * 14 + baby_genome.get("abstraction", 0) * 10)),
         }
         next_id += 1
         children.append(baby)

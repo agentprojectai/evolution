@@ -257,7 +257,7 @@ class GuardrailTests(unittest.TestCase):
         frame = capture_frame(world)
         self.assertTrue(frame)
         for row in frame:
-            self.assertEqual(len(row), 6)
+            self.assertEqual(len(row), 7)
             if row[0] < 0:  # predator row
                 self.assertEqual(row[3], 8)
             else:
@@ -339,6 +339,31 @@ class PredatorTests(unittest.TestCase):
         w2.run_generations(1)  # ...and only acts from the next season
         self.assertEqual(w2.generation, gen_before + 1)
         self.assertTrue(w2.organisms)
+
+
+class NeuronTests(unittest.TestCase):
+    def test_neuron_pool_formulas(self):
+        from evolution.engine import effective_genome, initial_neurons, neuron_factor
+        self.assertEqual(initial_neurons({}), 4)
+        smart = {k: 0.9 for k in G.GENES}
+        self.assertGreater(initial_neurons(smart), initial_neurons({}))
+        self.assertLess(neuron_factor(4), neuron_factor(64))
+        self.assertLessEqual(neuron_factor(100000), 1.25)
+        eff = effective_genome(smart, 64)
+        self.assertEqual(eff["planning"], 1.0)  # boosted, clamped at gene bound
+        self.assertEqual(eff["metabolism"], smart["metabolism"])  # untouched
+
+    def test_neurons_change_over_lifetime(self):
+        cfg = load_config()
+        cfg["initial_population"] = 30
+        cfg["grid_size"] = 20
+        world = World(cfg, seed=121)
+        start = {o["id"]: o.get("neurons", 0) for o in world.organisms}
+        self.assertTrue(all(v >= 4 for v in start.values()))
+        world.run_generations(6)
+        changed = [o for o in world.organisms
+                   if o["id"] in start and o.get("neurons") != start[o["id"]]]
+        self.assertTrue(changed)  # growth and/or pruning actually happened
 
 if __name__ == "__main__":
     unittest.main()
