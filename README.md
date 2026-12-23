@@ -52,8 +52,10 @@ enable GitHub Pages on `/docs`) showing the last committed world state.
    retriggers workflows).
 
 Run it from the **Actions tab → “Evolution World — 20 parallel shards, one world” → Run workflow**
-(set seasons-per-shard and an optional seed), or let the 6-hour cron do it (cron only fires from
-the default branch — i.e. after this lands on `main`).
+(set seasons-per-shard and an optional seed), push to an `arena/**` branch (push-triggered runs work
+from non-default branches; the aggregator's own state commits are ignored + `[skip ci]` so they never
+loop), or let the 6-hour cron do it (cron only fires from the default branch — i.e. after this lands
+on `main`).
 
 Honest limits of the platform: GitHub-hosted *Linux* runners are a limited pool — “20 VMs” here is
 20 parallel matrix jobs (the practical maximum worth asking for; the cap is far higher, but minutes
