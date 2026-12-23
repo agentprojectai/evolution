@@ -189,5 +189,49 @@ class GuardrailTests(unittest.TestCase):
             hi_max = max(hi_max, t["a"], t["b"], t["c"])
         self.assertGreater(hi_max, 19)
 
+    def test_overfit_attempt_burns_energy_and_prunes(self):
+        from unittest.mock import patch as _patch
+        cfg = load_config()
+        cfg["initial_population"] = 1
+        cfg["grid_size"] = 16
+        cfg["sequence_reward"] = cfg["arithmetic_reward"] = cfg["maze_reward"] = 0.0
+        world = World(cfg, seed=71)
+        org = world.organisms[0]
+        org["genome"] = {k: 0.9 for k in G.GENES}
+        org["energy"] = 200.0
+        org["stats"] = {"food": 0, "rewards": 0.0, "spent": 0.0, "tasks_tried": 0,
+                        "tasks_won": 0, "code_tried": 0, "code_ok": 0,
+                        "code_rejected": 0, "code_overfit": 0, "social": 0}
+        fake = {"ok": False, "level": 4, "evaluations": 10, "task": "sum_list",
+                "code": "def solve(xs):\n    return sum(xs)\n", "visible_score": 1.0,
+                "hidden_score": 1.0, "fresh_score": 0.5,
+                "reason": "failed_fresh_heldout_tests"}
+        before = org["energy"]
+        with _patch("evolution.engine.attempt_code_task", return_value=fake):
+            world._labour()
+        self.assertEqual(org["stats"]["code_overfit"], 1)
+        self.assertEqual(org["stats"]["code_rejected"], 1)
+        self.assertEqual(world.champions, [])
+        # net energy loss: search cost + overfit penalty, zero reward
+        # (puzzle rewards are zeroed above, so only small puzzle costs apply)
+        self.assertLess(org["energy"], before - 8.0)
+
+    def test_fitness_prunes_overfit_lineages(self):
+        cfg = load_config()
+        cfg["initial_population"] = 1
+        world = World(cfg, seed=72)
+        org = world.organisms[0]
+        org["energy"] = 150.0
+        org["_energy_start"] = 150.0
+        clean = dict(org["stats"])
+        clean["code_ok"] = 0
+        clean["code_overfit"] = 0
+        org["stats"] = dict(clean)
+        f_clean = world.fitness(org)
+        org["stats"] = dict(clean)
+        org["stats"]["code_overfit"] = 5
+        f_over = world.fitness(org)
+        self.assertLess(f_over, f_clean - 20.0)
+
 if __name__ == "__main__":
     unittest.main()

@@ -113,7 +113,7 @@ def main():
             "energy": 42.0, "age": 0, "born_gen": base.get("generation", 0) + max_gens,
             "genome": baby_genome, "memory": [], "heading": [rng.randint(-1, 1), rng.randint(-1, 1)],
             "stats": {"food": 0, "rewards": 0.0, "spent": 0.0, "tasks_tried": 0,
-                      "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "social": 0},
+                      "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0, "social": 0},
             "parent_id": p1["id"],
         }
         next_id += 1

@@ -56,12 +56,18 @@ guardrails. Each one is enforced in code and covered by tests:
    generated batches of brand-new test inputs** (including empty,
    single-element, all-equal and all-negative lists), 100% each. A program
    that merely memorized or lucked into the fixed cases — the exact failure
-   mode of the deleted graph-brain experiment — is rejected, earns only a
-   small partial reward, and is counted in the creature's `code_rejected`
-   stat. No fixed test set is ever "the exam" twice.
-2. **Verification is billed.** The fresh-test evaluations cost the organism
-   energy like any other computation, so there is no free way to brute-force
-   a pass.
+   mode of the deleted graph-brain experiment — is rejected, earns nothing, pays an overfitting energy
+   penalty (next point), and is counted in the creature's
+   `code_rejected` / `code_overfit` stats. No fixed test set is ever "the exam" twice.
+2. **Verification is billed — and overfitting burns energy.** Fresh-test
+   evaluations cost the organism energy like any other computation, so there
+   is no free way to brute-force a pass. A program that aces the practice
+   examples but fails unseen tests (the overfit signature) earns **no**
+   partial reward and pays an extra penalty (14 × its cost factor) on top of
+   the search cost. Repeat overfitting drains the creature's energy, and
+   selection additionally prunes lineages with overfit attempts (a fitness
+   penalty per attempt) — exactly the ones whose search produces memorizers
+   instead of general programs.
 3. **Puzzles change shape.** Sequence lengths (8–12 terms), maze sizes
    (7–13), and arithmetic operand ranges are redrawn on every attempt and
    widen as the population improves. There is no fixed puzzle form for a

@@ -43,7 +43,7 @@ DEFAULT_CONFIG = {
     "food_value_min": 5.0, "food_value_max": 11.0, "rich_food_value": 18.0,
     "toxin_damage": 16.0, "sequence_reward": 22.0, "arithmetic_reward": 18.0,
     "maze_reward": 28.0, "code_reward": 95.0, "code_partial_reward": 8.0,
-    "code_eval_cost": 0.014, "max_age_base": 9, "min_population_guard": 70,
+    "code_eval_cost": 0.014, "code_overfit_penalty": 14.0, "max_age_base": 9, "min_population_guard": 70,
     "climates": ["plenty", "hidden_gardens", "toxin_bloom", "drought",
                  "task_festival", "winter", "hidden_gardens", "task_festival"],
 }
@@ -61,7 +61,7 @@ def load_config(path: str = "world_config.json") -> Dict:
 
 def fresh_stats() -> Dict:
     return {"food": 0, "rewards": 0.0, "spent": 0.0, "tasks_tried": 0,
-            "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "social": 0}
+            "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0, "social": 0}
 
 
 class World:
@@ -122,7 +122,12 @@ class World:
         org["_season_gain"] = gain
         return (80.0 + gain * 1.2 + min(org["energy"], 220.0) * 0.20
                 + self.config["intelligence_premium"] * intel * (0.45 + 0.55 * g.get("metabolism", 0))
-                + 12.0 * org["stats"].get("code_ok", 0))
+                + 12.0 * org["stats"].get("code_ok", 0)
+                # Pruning pressure: lineages whose program search repeatedly
+                # produces practice-set memorizers (visible pass, held-out
+                # fail) are selected against — on top of the direct energy
+                # penalty charged at attempt time in _labour().
+                - 6.0 * org["stats"].get("code_overfit", 0))
 
     # --------------------------------------------------------------- resources
     def _spawn_resources(self, climate: str) -> None:
@@ -312,10 +317,10 @@ class World:
         cfg, rng = self.config, self.rng
         alive = [o for o in self.organisms if o["energy"] > 0]
         if not alive:
-            return {"tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0}
+            return {"tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "code_overfit": 0}
         avg_intel = sum(G.derived(o["genome"])["intelligence"] for o in alive) / len(alive)
         tier = curriculum_tier(avg_intel)
-        tasks_won = code_tried = code_ok = code_rejected = 0
+        tasks_won = code_tried = code_ok = code_rejected = code_overfit = 0
 
         for org in alive:
             g = org["genome"]
@@ -398,19 +403,26 @@ class World:
                 if not existing or result["evaluations"] < existing[0]["evaluations"]:
                     self.champions = [c for c in self.champions if c["task"] != task_name]
                     self.champions.append(record)
-            elif result.get("reason") == "failed_fresh_heldout_tests":
-                # Guardrail: passed the fixed hidden cases but failed fresh
-                # unseen tests — no champion record, no full reward. This is
-                # the signature of an overfitted or merely lucky program.
-                org["stats"]["code_rejected"] = org["stats"].get("code_rejected", 0) + 1
-                code_rejected += 1
-                if org["energy"] > 20:
-                    org["energy"] += cfg["code_partial_reward"] * result.get("visible_score", 0)
+            elif result.get("visible_score", 0) >= 0.99:
+                # Overfitting tax: aced the practice examples, failed unseen
+                # tests (hidden or fresh). That is memorization or luck, not
+                # learning — so NO partial reward, and an extra energy
+                # penalty on top of the billed search cost. Repeat offenders
+                # drain their own energy, and selection prunes their lineage
+                # (fitness penalty per overfit attempt in fitness()).
+                penalty = cfg.get("code_overfit_penalty", 14.0) * G.derived(g)["cost_factor"]
+                org["energy"] -= penalty
+                org["stats"]["spent"] += penalty
+                org["stats"]["code_overfit"] = org["stats"].get("code_overfit", 0) + 1
+                code_overfit += 1
+                if result.get("reason") == "failed_fresh_heldout_tests":
+                    org["stats"]["code_rejected"] = org["stats"].get("code_rejected", 0) + 1
+                    code_rejected += 1
             elif org["energy"] > 20:
                 org["energy"] += cfg["code_partial_reward"] * result.get("visible_score", 0)
             if org["energy"] <= 0:
                 break
-        return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok, "code_rejected": code_rejected,
+        return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok, "code_rejected": code_rejected, "code_overfit": code_overfit,
                 "tier": tier, "avg_intel_before_labour": avg_intel}
 
 

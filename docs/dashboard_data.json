@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T10:43:31.089920+00:00",
+ "generated_at": "2026-12-23T10:45:55.315812+00:00",
  "generation": 188,
  "config": {
   "seed": 42,
@@ -29,6 +29,7 @@
   "code_reward": 95.0,
   "code_partial_reward": 8.0,
   "code_eval_cost": 0.014,
+  "code_overfit_penalty": 14.0,
   "max_age_base": 9,
   "min_population_guard": 70,
   "climates": [
