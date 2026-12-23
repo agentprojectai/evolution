@@ -15,6 +15,7 @@ from evolution_v2.brain import Brain
 from evolution_v2.sandbox import WorldV2, merge_cultures, task_examples, PROCEDURE_TASKS, HARD_TASKS
 from evolution_v2.phone import PhoneBrain
 from evolution_v2.report import write_v2_snapshot
+from evolution_v2.language_curriculum import teach_languages
 
 
 def main():
@@ -96,9 +97,12 @@ def main():
     phone_path = os.path.join(os.path.dirname(args.state), "phone_model.json")
     info = {}
     if best is not None:
+        teach_stats = teach_languages(best["brain"])  # freeze-lifetime only
+        frozen_best = best["brain"].freeze()
         with open(phone_path, "w") as fh:
-            json.dump(best["brain"].freeze(), fh)
-        info = PhoneBrain(best["brain"].freeze()).info()
+            json.dump(frozen_best, fh)
+        info = PhoneBrain(frozen_best).info()
+        info["language_teaching"] = teach_stats
     print(f"Merged {len(files)} shards -> gen {generation} pop={len(world.agents)} "
           f"culture_words={len(culture['lexicon'])} culture_procs={len(culture['procedures'])}")
     print(f"Best frozen phone model: {info} -> {phone_path}")

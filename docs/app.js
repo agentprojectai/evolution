@@ -222,6 +222,7 @@ function renderV2() {
       `📱 <b>Frozen phone model</b> (agent #${ph.agent_id}): <b>${kb}</b> · ` +
       `held-out code tasks <b>${bm.tasks_passed}/${bm.tasks_total}</b> ` +
       `(${bm.inputs_passed}/${bm.inputs_total} unseen inputs) · ` +
+      `Python+C++ taught at freeze: ${(ph.python_procedures || []).length} · ` +
       `words known: ${ph.words_known} · programs: ${esc((ph.procedures_known || []).join(", ") || "none yet")}`;
   } else {
     $("v2Phone").textContent = "📱 No frozen phone model yet — the first v2 block is still running.";

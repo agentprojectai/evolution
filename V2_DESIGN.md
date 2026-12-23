@@ -132,6 +132,30 @@ If a gate fails, fix that layer's representation — do not add new layers.
   not updated weights of a large model, and the search budget/capacity are
   themselves evolved blueprint traits.
 
+## Route A + freeze-time languages + ARM + restarter (user decisions)
+
+- **Route A for blueprint evolution:** the sandbox/machine dialect is the
+  agents' own tool-operation language. Blueprints evolve without Python or
+  C++ ever appearing in evolution. (Expanding the machine substrate —
+  variables, branching, loops, files — is the next milestone; the current
+  register-pipeline machine is its first form.)
+- **Python/C++ only at freeze:** when a model is frozen for the phone, one
+  final "lifetime" teaches it Python and C++ renderings of its learned
+  procedures (`language_curriculum.teach_languages`, renderers in the
+  standalone `phone.py`). This is stored as *learned knowledge*
+  (`learned_languages` in the frozen JSON); the blueprint is verified
+  unchanged, and sandbox agents always have it empty (gate-tested).
+- **ARM:** the phone chipset is ARM, so v2 evolves on ARM: both workflows
+  run on `ubuntu-24.04-arm`. The runtime is pure-stdlib Python and the
+  emitted C++ is portable C++17 — no x86 assumptions anywhere; activation/
+  step counts are the architecture-independent budget currency.
+- **Restarter:** free runners reset themselves; evolution must not depend
+  on anyone watching. `evolution-v2-restarter.yml` runs every 5 minutes,
+  and if no v2 run is active and the last finished >5 minutes ago, it
+  resumes from the committed `v2_world/state.json` (starts wherever it
+  stopped), runs a block, publishes, and commits — autostarting within
+  ~5–10 minutes of any stop. The hourly 20-VM workflow remains bulk compute.
+
 ## Completion status (foundation gates implemented)
 
 Gates 0–5 are implemented and tested (`tests/test_v2.py`,
@@ -155,7 +179,9 @@ evolution_v2/
   brain.py      lifetime brain: pattern/language/procedure memory,
                 growth/pruning, freeze/thaw
   sandbox.py    one shared interacting world + selection of blueprints
-  phone.py      standalone frozen runtime for the smartphone
+  phone.py      standalone frozen runtime for the smartphone (+ Python/C++
+                and C++ renderers for learned procedures)
+  language_curriculum.py  freeze-time Python/C++ teaching (knowledge only)
 scripts/run_v2_local.py   run/export locally
 scripts/run_v2_shard.py   one VM island (silent block)
 scripts/merge_v2_shards.py pure-reduction aggregator
