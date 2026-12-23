@@ -20,32 +20,36 @@ from .genome import derived
 
 # ---------------------------------------------------------------- sequences
 def make_sequence_task(rng: random.Random, difficulty: float) -> Dict:
-    """Return {shown, answer, rule} — harder rules need more abstraction."""
+    """Return {shown, answer, rule} — harder rules need more abstraction.
+
+    Guardrail: sequence length is redrawn every attempt (8..12 terms), so
+    no lineage can specialize on one fixed puzzle shape."""
+    length = rng.randint(8, 12)
     kind = rng.choice(
         ["constant_diff", "constant_diff", "alternating_diff",
          "second_diff", "fib_like"] if difficulty > 0.25 else
         ["constant_diff", "constant_diff", "alternating_diff"])
     if kind == "constant_diff":
         a, d = rng.randint(1, 9), rng.randint(-3, 5)
-        seq = [a + d * i for i in range(9)]
+        seq = [a + d * i for i in range(length)]
     elif kind == "alternating_diff":
         a, d1, d2 = rng.randint(1, 9), rng.randint(1, 4), rng.randint(-4, 0)
         seq = [a]
-        for i in range(8):
+        for i in range(length - 1):
             seq.append(seq[-1] + (d1 if i % 2 == 0 else d2))
     elif kind == "second_diff":
         a, d, dd = rng.randint(1, 6), rng.randint(0, 3), rng.randint(1, 2)
         seq = [a]
         cur = d
-        for _ in range(8):
+        for _ in range(length - 1):
             cur += dd
             seq.append(seq[-1] + cur)
     else:  # fib_like
         a, b = rng.randint(1, 4), rng.randint(1, 5)
         seq = [a, b]
-        while len(seq) < 9:
+        while len(seq) < length:
             seq.append(seq[-1] + seq[-2])
-    return {"shown": seq[:6], "answer": seq[6:], "rule": kind}
+    return {"shown": seq[:-3], "answer": seq[-3:], "rule": kind}
 
 
 def solve_sequence(shown, genome, rng=None):
@@ -115,7 +119,10 @@ def sequence_score(pred: List[int], answer: List[int]) -> float:
 
 # -------------------------------------------------------------- arithmetic
 def make_arithmetic_task(rng: random.Random, difficulty: float) -> Dict:
-    a, b, c = rng.randint(2, 19), rng.randint(2, 12), rng.randint(2, 9)
+    # Guardrail: operand ranges widen as the population improves, so there
+    # is no fixed set of numbers for a lineage to specialize on.
+    hi_a, hi_b, hi_c = (9, 9, 9) if difficulty < 0.3 else (19, 12, 9) if difficulty < 0.6 else (39, 25, 19)
+    a, b, c = rng.randint(2, hi_a), rng.randint(2, hi_b), rng.randint(2, hi_c)
     ops = [rng.choice(["+", "-", "*"]), rng.choice(["+", "-", "*"])]
     if difficulty < 0.3:
         ops = [rng.choice(["+", "-"]), rng.choice(["+", "-"])]
@@ -154,8 +161,13 @@ def solve_arithmetic(task: Dict, genome: Dict) -> Tuple[float, int]:
 
 
 # -------------------------------------------------------------------- maze
-def make_maze(rng: random.Random, size: int = 9) -> Dict:
-    """Grid with walls; start (0,0), goal (size-1,size-1)."""
+def make_maze(rng: random.Random, size: int = None) -> Dict:
+    """Grid with walls; start (0,0), goal (size-1,size-1).
+
+    Guardrail: maze size is drawn fresh per attempt (7..13) so planners
+    cannot specialize on one fixed puzzle shape."""
+    if size is None:
+        size = rng.choice([7, 8, 9, 10, 11, 13])
     walls = set()
     for x in range(size):
         for y in range(size):

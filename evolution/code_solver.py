@@ -248,6 +248,39 @@ def grade_hidden(node, spec: Dict) -> Tuple[bool, float]:
     return frac == 1.0, frac
 
 
+def fresh_inputs(rng: random.Random, count: int = 12) -> List[List[int]]:
+    """Brand-new test inputs, generated at grading time (guardrail).
+
+    Includes semantic edge cases (empty, singleton, all-equal, all-negative,
+    zeros) plus random lists. The caller supplies a fresh rng at grading
+    time, so no program can memorize these inputs in advance."""
+    cases = [[], [rng.randint(-9, 9)], [4, 4, 4, 4],
+             [rng.randint(-12, -1) for _ in range(rng.randint(2, 6))],
+             [0, rng.randint(-9, 9), 0, rng.randint(-9, 9)]]
+    while len(cases) < count:
+        n = rng.randint(0, 9)
+        cases.append([rng.randint(-15, 15) for _ in range(n)])
+    return cases[:count]
+
+
+def verify_fresh(node, task_name: str, rng: random.Random) -> Tuple[bool, float, int]:
+    """Guardrail: champion-grade code must pass TWO independently generated
+    fresh test batches, 100% each. Passing the fixed hidden cases alone is
+    not enough — that is exactly how a lucky or memorized program would
+    otherwise slip through. Returns (passed, fraction, evaluations_used)."""
+    total_ok = total = 0
+    for _ in range(2):
+        for xs in fresh_inputs(rng):
+            total += 1
+            try:
+                if _eval(node, list(xs)) == _ref(task_name, list(xs)):
+                    total_ok += 1
+            except Exception:
+                pass
+    frac = total_ok / max(1, total)
+    return frac == 1.0, frac, total
+
+
 def attempt_code_task(genome: Dict, task_name: str, rng: random.Random) -> Dict:
     """One organism, one coding task, one lifetime of program evolution.
 
@@ -260,7 +293,7 @@ def attempt_code_task(genome: Dict, task_name: str, rng: random.Random) -> Dict:
     if level < spec["min_level"]:
         return {"ok": False, "level": level, "evaluations": 0,
                 "task": task_name, "code": None, "visible_score": 0.0,
-                "hidden_score": 0.0, "reason": "primitives_not_unlocked"}
+                "hidden_score": 0.0, "fresh_score": 0.0, "reason": "primitives_not_unlocked"}
     budget_pop = int(10 + genome.get("code", 0) * 42 + genome.get("tool_use", 0) * 18)
     budget_gen = int(4 + genome.get("code", 0) * 12 + genome.get("abstraction", 0) * 6)
     budget_pop = min(budget_pop, 64)
@@ -303,7 +336,18 @@ def attempt_code_task(genome: Dict, task_name: str, rng: random.Random) -> Dict:
             population.append(_mutate(parent, rng, level))
 
     passed, hidden_frac = grade_hidden(best, spec) if best else (False, 0.0)
+    fresh_frac = 0.0
+    if passed:
+        # Guardrail gate 2: the fixed hidden cases are only the first gate.
+        # The program must also pass two freshly generated held-out batches,
+        # and that verification compute is billed to the organism as well.
+        fresh_ok, fresh_frac, fresh_evals = verify_fresh(best, task_name, rng)
+        evaluations += fresh_evals
+        passed = fresh_ok
     return {"ok": passed, "level": level, "evaluations": evaluations,
             "task": task_name, "code": render_program(best) if best else None,
             "visible_score": best_score, "hidden_score": hidden_frac,
-            "reason": "passed_hidden_tests" if passed else "failed_hidden_tests"}
+            "fresh_score": fresh_frac,
+            "reason": ("passed_hidden_and_fresh_tests" if passed else
+                       "failed_fresh_heldout_tests" if hidden_frac == 1.0 else
+                       "failed_hidden_tests")}

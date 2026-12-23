@@ -61,7 +61,7 @@ def load_config(path: str = "world_config.json") -> Dict:
 
 def fresh_stats() -> Dict:
     return {"food": 0, "rewards": 0.0, "spent": 0.0, "tasks_tried": 0,
-            "tasks_won": 0, "code_tried": 0, "code_ok": 0, "social": 0}
+            "tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0, "social": 0}
 
 
 class World:
@@ -312,10 +312,10 @@ class World:
         cfg, rng = self.config, self.rng
         alive = [o for o in self.organisms if o["energy"] > 0]
         if not alive:
-            return {"tasks_won": 0, "code_tried": 0, "code_ok": 0}
+            return {"tasks_won": 0, "code_tried": 0, "code_ok": 0, "code_rejected": 0}
         avg_intel = sum(G.derived(o["genome"])["intelligence"] for o in alive) / len(alive)
         tier = curriculum_tier(avg_intel)
-        tasks_won = code_tried = code_ok = 0
+        tasks_won = code_tried = code_ok = code_rejected = 0
 
         for org in alive:
             g = org["genome"]
@@ -351,7 +351,7 @@ class World:
                     tasks_won += 1
             # maze planning market
             if tier >= 1 and org["energy"] > 10 and (self.generation % 2 == 0 or g.get("planning", 0) > 0.3):
-                maze = make_maze(rng, size=9)
+                maze = make_maze(rng)
                 score, steps = solve_maze(maze, g)
                 reward = cfg["maze_reward"] * score
                 cost = steps * cfg["think_cost_per_step"] * cf * 0.55
@@ -398,11 +398,19 @@ class World:
                 if not existing or result["evaluations"] < existing[0]["evaluations"]:
                     self.champions = [c for c in self.champions if c["task"] != task_name]
                     self.champions.append(record)
+            elif result.get("reason") == "failed_fresh_heldout_tests":
+                # Guardrail: passed the fixed hidden cases but failed fresh
+                # unseen tests — no champion record, no full reward. This is
+                # the signature of an overfitted or merely lucky program.
+                org["stats"]["code_rejected"] = org["stats"].get("code_rejected", 0) + 1
+                code_rejected += 1
+                if org["energy"] > 20:
+                    org["energy"] += cfg["code_partial_reward"] * result.get("visible_score", 0)
             elif org["energy"] > 20:
                 org["energy"] += cfg["code_partial_reward"] * result.get("visible_score", 0)
             if org["energy"] <= 0:
                 break
-        return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok,
+        return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok, "code_rejected": code_rejected,
                 "tier": tier, "avg_intel_before_labour": avg_intel}
 
 
