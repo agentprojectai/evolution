@@ -22,9 +22,9 @@ def capture_frame(world) -> List[List]:
         act = o.get("activity", "resting")
         code = FRAME_ACTS.index(act) if act in FRAME_ACTS else 6
         _d = G.derived(o["genome"])
-        frame.append([o["id"], o["x"], o["y"], code, _d["stage"], int(round(_d["intelligence"] * 100)), int(o.get("neurons", 0))])
+        frame.append([o["id"], o["x"], o["y"], code, _d["stage"], int(round(_d["intelligence"] * 100)), int(o.get("neurons", 0)), len((o.get("neural_graph") or {}).get("nodes", []))])
     for p in getattr(world, "predators", []):
-        frame.append([-p["id"], p["x"], p["y"], 8, 0, 0, 0])  # negative id = predator row
+        frame.append([-p["id"], p["x"], p["y"], 8, 0, 0, 0, 0])  # negative id = predator row
     return frame
 
 
@@ -75,6 +75,7 @@ def build_dashboard_data(state: Dict) -> Dict:
             "stage": d["stage"], "stage_name": d["stage_name"],
             "activity": o.get("activity") or _infer_activity(o.get("stats", {})),
             "neurons": int(o.get("neurons", 0)),
+            "neural_nodes": len((o.get("neural_graph") or {}).get("nodes", [])),
             "stats": o.get("stats", {}),
         })
     stage_counts = [0] * 7

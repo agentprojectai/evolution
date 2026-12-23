@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from evolution import genome as G
 from evolution.engine import World, load_config
 from evolution.report import append_trace, stitch_frames, write_snapshot
+from evolution.neuron_brain import mutate_graph, proto_graph
 
 
 def weighted_mean(rows, key, weight_key="pop"):
@@ -117,6 +118,8 @@ def main():
             "parent_id": p1["id"],
             "activity": "resting",
             "neurons": max(4, round(4 + baby_genome.get("memory", 0) * 18 + baby_genome.get("learning", 0) * 14 + baby_genome.get("abstraction", 0) * 10)),
+            "neural_graph": (mutate_graph(p1["neural_graph"], rng) if p1.get("neural_graph") else proto_graph()),
+            "last_wins": 0,
         }
         next_id += 1
         children.append(baby)

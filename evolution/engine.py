@@ -28,6 +28,7 @@ from typing import Dict, List, Optional
 
 from . import genome as G
 from .code_solver import TASK_LEVEL, TASK_NAMES, attempt_code_task, unlock_level
+from .neuron_brain import evaluate_neural_graph, grow_graph, mutate_graph, proto_graph, prune_graph
 from .tasks import (curriculum_tier, make_arithmetic_task, make_maze,
                     make_sequence_task, sequence_score, solve_arithmetic,
                     solve_maze, solve_sequence)
@@ -132,6 +133,8 @@ class World:
         else:
             self.organisms = copy.deepcopy(organisms)
             for _o in self.organisms:
+                _o.setdefault("neural_graph", proto_graph())
+            for _o in self.organisms:
                 _o.setdefault("neurons", initial_neurons(_o["genome"]))
             self.predators = copy.deepcopy(predators) if predators else []
             if pred_next_id > 1:
@@ -205,6 +208,28 @@ class World:
         self.predators = survivors
         return kills
 
+    def _senses(self, org: Dict) -> List[float]:
+        """Current sensory context for this creature's evolved brain graph:
+        [predator proximity, best food memory, energy fraction,
+         danger remembered, neighbours nearby, last season's wins]."""
+        px, py = org["x"], org["y"]
+        best = None
+        for p in getattr(self, "predators", []):
+            d = abs(p["x"] - px) + abs(p["y"] - py)
+            if best is None or d < best:
+                best = d
+        mem = org.get("memory") or []
+        food_val = max([m[2] for m in mem if m[2] > 0], default=0.0)
+        danger = 1.0 if any(m[2] < 0 for m in mem) else 0.0
+        neigh = sum(1 for o in self.organisms
+                    if o is not org and abs(o["x"] - px) + abs(o["y"] - py) <= 3)
+        return [1.0 / (1.0 + best) if best is not None else 0.0,
+                min(1.0, food_val / 20.0),
+                min(1.0, org["energy"] / 230.0),
+                danger,
+                min(1.0, neigh / 6.0),
+                min(1.0, org.get("last_wins", 0) / 4.0)]
+
     def _bump_activity(self, org: Dict, kind: str) -> None:
         """Record what this organism actually did this season (for the UI)."""
         counts_all = getattr(self, "_act_counts", None)
@@ -238,6 +263,8 @@ class World:
             "parent_id": parent["id"] if parent else None,
             "activity": "resting",
             "neurons": initial_neurons(genome_dict) + self.rng.randint(0, 3),
+            "neural_graph": (mutate_graph(parent["neural_graph"], self.rng) if parent and parent.get("neural_graph") else proto_graph()),
+            "last_wins": 0,
         }
 
     def fitness(self, org: Dict) -> float:
@@ -504,6 +531,11 @@ class World:
             g = org["genome"]
             d = G.derived(g)
             g_eff = effective_genome(g, org.get("neurons", 8))
+            _mods, _fired = evaluate_neural_graph(org.get("neural_graph"), self._senses(org))
+            org["_mods"] = _mods
+            org["_fired"] = sorted(_fired)
+            for _ch, _raw in zip(("perception", "learning", "planning", "sociality"), _mods):
+                g_eff[_ch] = min(1.0, g_eff[_ch] * min(1.4, max(0.7, 1.0 + 0.3 * _raw)))
             cf = d["cost_factor"] * (1.0 - 0.25 * g.get("tool_use", 0))
             # sequence prediction market
             if org["energy"] > 8:
@@ -561,6 +593,8 @@ class World:
         for org in eligible[:8]:
             g = org["genome"]
             g_eff = effective_genome(g, org.get("neurons", 8))
+            for _ch, _raw in zip(("perception", "learning", "planning", "sociality"), org.get("_mods", [0.0] * 4)):
+                g_eff[_ch] = min(1.0, g_eff[_ch] * min(1.4, max(0.7, 1.0 + 0.3 * _raw)))
             level = unlock_level(g_eff)
             open_tasks = [t for t in TASK_NAMES if TASK_LEVEL[t] <= level]
             fresh = [t for t in open_tasks if t not in solved_tasks]
@@ -627,6 +661,19 @@ class World:
             if org["energy"] < 25 and _n > 4:
                 _n -= max(1, _n // 10)  # stress pruning
             org["neurons"] = max(4, _n)
+            org["last_wins"] = int(max(0, _wins))
+            _ng = org.get("neural_graph")
+            if _ng and _ng.get("nodes"):
+                org["energy"] -= len(_ng["nodes"]) * 0.05 * _cf
+            if _wins > 0 and org["energy"] > 55:
+                for _ in range(int(_wins)):
+                    if rng.random() < 0.1 + 0.4 * _learn:
+                        org["neural_graph"] = grow_graph(org.get("neural_graph"), set(org.get("_fired", [])), rng)
+                        org["energy"] -= 2.0 * _cf
+            elif _wins == 0 and org.get("neural_graph", {}).get("nodes"):
+                org["neural_graph"] = prune_graph(org["neural_graph"], set(org.get("_fired", [])), rng)
+            org.pop("_fired", None)
+            org.pop("_mods", None)
         return {"tasks_won": tasks_won, "code_tried": code_tried, "code_ok": code_ok, "code_rejected": code_rejected, "code_overfit": code_overfit,
                 "tier": tier, "avg_intel_before_labour": avg_intel}
 
@@ -829,6 +876,9 @@ class World:
             for _ in range(_np):
                 w.predators.append(w._new_predator(w.rng.randrange(cfg["grid_size"]), w.rng.randrange(cfg["grid_size"])))
         w.organisms = copy.deepcopy(organisms if organisms is not None else state.get("organisms", []))
+        for _o in w.organisms:
+            _o.setdefault("neural_graph", proto_graph())
+            _o.setdefault("last_wins", 0)
         for _o in w.organisms:
             _o.setdefault("neurons", initial_neurons(_o["genome"]))
         return w

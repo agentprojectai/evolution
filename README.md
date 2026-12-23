@@ -24,6 +24,11 @@ build from nothing.
   costs upkeep. Bigger pools think a little better (log-scaled, capped) —
   so selection favours creatures whose brains pay for themselves. Pools are
   added additively to existing saves and only act from the next season.
+  Their wiring evolves too: each creature carries a small graph of neuron
+  kinds (step, leaky, oscillatory, relu, tanh, linear) wired from its senses
+  to thinking modulators — inherited with mutations and grown/pruned by
+  experience, so evolution discovers neuron types fitted to each lineage's
+  niche. We supply only the toolkit; nobody designs the brains.
 - **Energy is life.** Creatures earn it by finding food and finishing paid
   jobs. They spend it on staying alive, moving, sensing, and thinking —
   smarter brains cost more per moment, so wasteful thinkers starve.
