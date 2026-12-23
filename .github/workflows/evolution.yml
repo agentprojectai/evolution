@@ -9,20 +9,12 @@ name: "Evolution World — 20 parallel shards, one world"
 #   The aggregator (a pure *reduction*, not a simulator) then merges the 20
 #   artifacts once: global selection + one migration breeding. It never
 #   re-runs the simulation — the 20 VMs are never brute-forced into one CPU.
-#   Blocks are triggered manually, by push to arena/**, or by the hourly cron.
+#   PAUSED (user direction, 2026-12-23): v1 is a frozen archive; ALL
+#   autonomous compute now serves v2 (.github/workflows/evolution-v2.yml).
+#   No push trigger, no hourly schedule below. workflow_dispatch remains
+#   only as a manual archive tool and is not used by the hourly system.
 
 on:
-  # Pushes to this research branch also evolve the world (push-triggered runs
-  # work from non-default branches, unlike workflow_dispatch/schedules).
-  # The aggregator's own state commits touch only world/docs/champions and
-  # carry [skip ci], so they can never retrigger a run.
-  push:
-    branches:
-      - "arena/**"
-    paths-ignore:
-      - "world/**"
-      - "docs/**"
-      - "champions/**"
   workflow_dispatch:
     inputs:
       generations_per_shard:
@@ -33,10 +25,6 @@ on:
         description: "World seed (blank = use committed config seed)"
         required: false
         default: ""
-  schedule:
-    # Every hour on the default branch (12-season blocks): the website replays
-    # each block season-by-season, so hourly reporting feels continuous.
-    - cron: "23 * * * *"
 
 permissions:
   contents: write

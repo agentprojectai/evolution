@@ -113,6 +113,25 @@ doesn't help in the sandbox, it isn't kept.
 
 If a gate fails, fix that layer's representation — do not add new layers.
 
+## Why this is not usual AI training (and where the resemblance is honest)
+
+- **No gradient training anywhere:** no dataset epochs, no loss/backprop,
+  no external trainer adjusting a giant model's weights on servers.
+- **Blueprints change only by evolution:** population variation, lifetime
+  outcomes in the sandbox, energy costs, selection, crossover/mutation.
+  Nobody optimises a blueprint toward a target answer.
+- **Information changes only by living:** pattern counts, word associations,
+  and practised/copied procedures are wired in during one agent's life and
+  pruned by disuse, under its inherited plasticity/learn-rate genes. Yes —
+  that layer *is* learning, and learning always looks a bit like training
+  from outside. Humans practise too. The difference is who teaches: the
+  agent's own embodied experience and peers, bounded by an evolved
+  developmental plan and a hard energy budget — not a central process
+  fitting a fixed network to a dataset. The practised program search is the
+  closest resemblance; its result is a small stored memory/culture artifact,
+  not updated weights of a large model, and the search budget/capacity are
+  themselves evolved blueprint traits.
+
 ## Completion status (foundation gates implemented)
 
 Gates 0–5 are implemented and tested (`tests/test_v2.py`,
