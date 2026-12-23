@@ -17,6 +17,7 @@ import argparse, glob, json, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from evolution import genome as G
 from evolution.engine import World, load_config
+from evolution.evo_brain import inherit_graph, make_proto_graph
 from evolution.report import append_trace, write_snapshot
 
 
@@ -105,6 +106,9 @@ def main():
         baby_genome = G.breed(p1["genome"], p2["genome"], rng,
                               rate=cfg["mutation_rate"], scale=cfg["mutation_scale"],
                               macromutation_rate=cfg["macromutation_rate"])
+        _vsize = max(2, len(getattr(world, "symbol_vocab", []) or []))
+        _bgraph = (inherit_graph(p1["brain_graph"], rng, _vsize)
+                   if p1.get("brain_graph") else make_proto_graph(rng, _vsize))
         baby = {
             "id": next_id, "lineage": p1.get("lineage", p1["id"]),
             "hue": (p1.get("hue", 180) + rng.uniform(-20, 20)) % 360,
@@ -114,7 +118,7 @@ def main():
             "genome": baby_genome, "memory": [], "heading": [rng.randint(-1, 1), rng.randint(-1, 1)],
             "stats": {"food": 0, "rewards": 0.0, "spent": 0.0, "tasks_tried": 0,
                       "tasks_won": 0, "code_tried": 0, "code_ok": 0, "social": 0},
-            "parent_id": p1["id"],
+            "parent_id": p1["id"], "brain_graph": _bgraph,
         }
         next_id += 1
         children.append(baby)

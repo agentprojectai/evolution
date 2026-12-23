@@ -269,17 +269,25 @@ function renderChampions() {
 function renderPhoneBrain() {
   const el = $("phoneBrain");
   const b = DATA.brain_champion;
-  if (!b) return;
-  el.innerHTML = `
-    <div class="kv" style="font-size:14px">
-      <span>next-token accuracy <b>${(100 * (b.accuracy || 0)).toFixed(1)}%</b> (untrained ${(100 * (b.accuracy_before || 0)).toFixed(1)}%)</span>
-      <span>vocabulary <b>${b.vocab_size}</b> symbols</span>
-      <span>parameters <b>${b.params}</b></span>
-      <span>trained <b>${b.steps}</b> steps</span>
-      <span>from organism <b>#${b.org_id}</b> at gen <b>${b.gen}</b></span>
-    </div>
-    <p class="hint">This is a real tiny neural language model (embedding network) whose architecture came from an evolved genome.
-    The exportable copy for a phone is <code>brains/phone_brain.py</code> + <code>phone_brain.json</code> in the repo — copy both files to a phone Python app and prompt it (e.g. <code>the cat sat on</code>, <code>def add(a, b): return</code>).</p>`;
+  const e = DATA.brain_graph_champion;
+  const parts = [];
+  if (e) {
+    parts.push(`<div class="kv" style="font-size:14px">
+      <span>🧬 evolved graph brain (no training): next-token accuracy <b>${(100 * (e.accuracy || 0)).toFixed(1)}%</b></span>
+      <span>nodes <b>${e.nodes}</b></span><span>edges <b>${e.edges}</b></span>
+      <span>memory taps <b>${(e.taps || []).join(", ")}</b></span>
+      <span>parameters <b>${e.params}</b></span>
+      <span>from organism <b>#${e.org_id}</b> at gen <b>${e.gen}</b></span></div>
+      <p class="hint">Its wiring — nodes, connections, memory taps, recurrent edges — evolved by mutation and selection only.
+      Exportable copy: <code>brains/evo_phone_brain.py</code> + <code>evo_brain.json</code> in the repo.</p>`);
+  }
+  if (b) {
+    parts.push(`<div class="kv" style="font-size:14px">
+      <span>legacy gradient-trained brain: accuracy <b>${(100 * (b.accuracy || 0)).toFixed(1)}%</b></span>
+      <span>vocabulary <b>${b.vocab_size}</b></span><span>parameters <b>${b.params}</b></span>
+      <span>from organism <b>#${b.org_id}</b> at gen <b>${b.gen}</b></span></div>`);
+  }
+  if (parts.length) el.innerHTML = parts.join("");
 }
 
 function renderHistory() {

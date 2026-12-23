@@ -176,8 +176,9 @@ class TinyBrainTests(unittest.TestCase):
         org["energy"] = 150.0
         result = world._symbol_market()
         self.assertGreaterEqual(result["brain_trained"], 1)
-        self.assertIsNotNone(world.brain_champion)
-        self.assertIn("vocab_size", world.brain_champion)
+        self.assertIsNotNone(world.brain_graph_champion)
+        self.assertIn("vocab_size", world.brain_graph_champion)
+        self.assertIn("graph", world.brain_graph_champion)
 
 
 class ArchSearchTests(unittest.TestCase):
@@ -218,6 +219,41 @@ class ArchSearchTests(unittest.TestCase):
         self.assertIn(result["best_arch"]["mixer"],
                       ["window", "pool", "decay", "gated", "conv"])
         self.assertIn("baseline_accuracy", result["history"][0])
+
+
+class EvoBrainTests(unittest.TestCase):
+    def test_proto_graph_evaluates_and_mutations_stay_valid(self):
+        from evolution.evo_brain import (evaluate_graph, make_proto_graph,
+                                         mutate_graph, prepare_symbol_data, validate_graph)
+        vocab, ev, _va = prepare_symbol_data(vocab_cap=48, chunks_per_stream=1)
+        rng = random.Random(4)
+        g = make_proto_graph(rng, len(vocab))
+        self.assertTrue(validate_graph(g, len(vocab)))
+        acc, _ops = evaluate_graph(g, ev, len(vocab))
+        self.assertTrue(0.0 <= acc <= 1.0)
+        for _ in range(30):
+            g2 = mutate_graph(g, rng, len(vocab))
+            self.assertTrue(validate_graph(g2, len(vocab)))
+
+    def test_graft_brain_stays_valid(self):
+        from evolution.evo_brain import (graft_brain, make_proto_graph,
+                                         prepare_symbol_data, validate_graph)
+        vocab, _ev, _va = prepare_symbol_data(vocab_cap=48, chunks_per_stream=1)
+        rng = random.Random(5)
+        donor = make_proto_graph(rng, len(vocab), n_nodes=3)
+        recip = make_proto_graph(rng, len(vocab), n_nodes=1)
+        for _ in range(20):
+            out = graft_brain(recip, donor, rng, len(vocab))
+            self.assertTrue(validate_graph(out, len(vocab)))
+
+    def test_short_pure_evolution_runs(self):
+        from evolution.evo_brain import run_evolution, validate_graph
+        result = run_evolution(generations=3, population_size=12, seed=6,
+                               vocab_cap=48, chunks_per_stream=1)
+        self.assertEqual(len(result["history"]), 3)
+        self.assertTrue(validate_graph(result["best_graph"], len(result["vocab"])))
+        self.assertGreaterEqual(result["history"][-1]["mean_accuracy"],
+                                result["history"][0]["mean_accuracy"] - 0.02)
 
 if __name__ == "__main__":
     unittest.main()
