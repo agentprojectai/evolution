@@ -1,0 +1,726 @@
+{
+ "generated_at": "2026-12-23T12:10:24.863891+00:00",
+ "format": "v2-dashboard/1",
+ "generation": 36,
+ "pop": 200,
+ "config": {
+  "seed": 42,
+  "initial_population": 160,
+  "carrying_capacity": 200,
+  "merge_target_population": 200
+ },
+ "summary": {
+  "avg_neurons": 27.42,
+  "avg_max_neurons_bp": 35.615,
+  "avg_learn_rate": 0.8131,
+  "avg_pattern_context": 3.875,
+  "avg_generalizer": 0.8677,
+  "avg_plasticity": 0.7243,
+  "avg_social": 0.6672,
+  "avg_procedure_steps": 6.295,
+  "avg_energy": 67.5612,
+  "wins_last_season": 256,
+  "culture_words": 6,
+  "culture_procedures": 15
+ },
+ "culture": {
+  "lexicon_supports": {
+   "friend": 3576,
+   "food": 3665,
+   "shelter": 3526,
+   "danger": 3574,
+   "water": 3642,
+   "tool": 3707
+  },
+  "procedures": {
+   "count_even": {
+    "ops": [
+     "count_even"
+    ],
+    "support": 2148
+   },
+   "initials": {
+    "ops": [
+     "split_words",
+     "map_first"
+    ],
+    "support": 1873
+   },
+   "double_positive": {
+    "ops": [
+     "map_double",
+     "filter_pos",
+     "sum"
+    ],
+    "support": 1687
+   },
+   "count_pos": {
+    "ops": [
+     "count_pos"
+    ],
+    "support": 2061
+   },
+   "shout": {
+    "ops": [
+     "upper"
+    ],
+    "support": 1744
+   },
+   "len_list": {
+    "ops": [
+     "len"
+    ],
+    "support": 1954
+   },
+   "positive_sum": {
+    "ops": [
+     "filter_pos",
+     "sum"
+    ],
+    "support": 2170
+   },
+   "sum_squares": {
+    "ops": [
+     "map_sq",
+     "sum"
+    ],
+    "support": 2154
+   },
+   "longest_word": {
+    "ops": [
+     "split_words",
+     "map_len",
+     "max"
+    ],
+    "support": 1738
+   },
+   "sum_abs": {
+    "ops": [
+     "map_abs",
+     "sum"
+    ],
+    "support": 2076
+   },
+   "total_values": {
+    "ops": [
+     "values_sum"
+    ],
+    "support": 1965
+   },
+   "sum_list": {
+    "ops": [
+     "sum"
+    ],
+    "support": 1883
+   },
+   "word_count": {
+    "ops": [
+     "word_count"
+    ],
+    "support": 1722
+   },
+   "key_count": {
+    "ops": [
+     "keys_count"
+    ],
+    "support": 1741
+   },
+   "count_vowels": {
+    "ops": [
+     "count_vowels"
+    ],
+    "support": 1690
+   }
+  }
+ },
+ "phone": {
+  "size_bytes": 939,
+  "blueprint_max_neurons": 32,
+  "learned_neurons": 32,
+  "words_known": 2,
+  "procedures_known": [
+   "count_even",
+   "count_pos",
+   "count_vowels",
+   "double_positive",
+   "initials",
+   "key_count",
+   "len_list",
+   "longest_word",
+   "positive_sum",
+   "shout",
+   "sum_abs",
+   "sum_list",
+   "total_values",
+   "word_count"
+  ],
+  "benchmark": {
+   "tasks_passed": 14,
+   "tasks_total": 14,
+   "pass_rate": 1.0,
+   "inputs_passed": 92,
+   "inputs_total": 92,
+   "steps": 142,
+   "size_bytes": 939,
+   "details": {
+    "count_even": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "count_pos": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "count_vowels": {
+     "passed": 3,
+     "total": 3,
+     "ok": true
+    },
+    "double_positive": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "initials": {
+     "passed": 2,
+     "total": 2,
+     "ok": true
+    },
+    "key_count": {
+     "passed": 1,
+     "total": 1,
+     "ok": true
+    },
+    "len_list": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "longest_word": {
+     "passed": 2,
+     "total": 2,
+     "ok": true
+    },
+    "positive_sum": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "shout": {
+     "passed": 2,
+     "total": 2,
+     "ok": true
+    },
+    "sum_abs": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "sum_list": {
+     "passed": 11,
+     "total": 11,
+     "ok": true
+    },
+    "total_values": {
+     "passed": 2,
+     "total": 2,
+     "ok": true
+    },
+    "word_count": {
+     "passed": 3,
+     "total": 3,
+     "ok": true
+    }
+   }
+  },
+  "agent_id": 1430
+ },
+ "best_blueprint": {
+  "max_neurons": 32,
+  "pattern_context": 4,
+  "pattern_capacity": 55,
+  "symbol_primitives": 9,
+  "signal_length": 3,
+  "vocab_capacity": 19,
+  "procedure_capacity": 22,
+  "procedure_steps": 4,
+  "numeric_generalizer": 1.0,
+  "learn_rate": 0.8379099374299225,
+  "plasticity": 1.0,
+  "social": 0.47624809140677815,
+  "explore": 0.4267895933197688,
+  "metabolism": 1.0
+ },
+ "history": [
+  {
+   "gen": 1,
+   "pop": 185,
+   "wins": 148,
+   "avg_neurons": 13.3622,
+   "avg_max_neurons_bp": 55.0811,
+   "avg_learn_rate": 0.6441,
+   "avg_pattern_context": 1.6486,
+   "avg_generalizer": 0.3803,
+   "culture_words": 6,
+   "culture_procedures": 13,
+   "avg_energy": 46.34
+  },
+  {
+   "gen": 2,
+   "pop": 191,
+   "wins": 161,
+   "avg_neurons": 19.6597,
+   "avg_max_neurons_bp": 54.0471,
+   "avg_learn_rate": 0.6583,
+   "avg_pattern_context": 1.7487,
+   "avg_generalizer": 0.5052,
+   "culture_words": 6,
+   "culture_procedures": 14,
+   "avg_energy": 49.16
+  },
+  {
+   "gen": 3,
+   "pop": 193,
+   "wins": 174,
+   "avg_neurons": 24.1865,
+   "avg_max_neurons_bp": 56.3316,
+   "avg_learn_rate": 0.6663,
+   "avg_pattern_context": 1.7876,
+   "avg_generalizer": 0.5726,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 51.53
+  },
+  {
+   "gen": 4,
+   "pop": 190,
+   "wins": 192,
+   "avg_neurons": 27.1105,
+   "avg_max_neurons_bp": 56.1842,
+   "avg_learn_rate": 0.6803,
+   "avg_pattern_context": 1.9053,
+   "avg_generalizer": 0.678,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 54.16
+  },
+  {
+   "gen": 5,
+   "pop": 188,
+   "wins": 186,
+   "avg_neurons": 29.6809,
+   "avg_max_neurons_bp": 56.1649,
+   "avg_learn_rate": 0.691,
+   "avg_pattern_context": 1.984,
+   "avg_generalizer": 0.7414,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 57.02
+  },
+  {
+   "gen": 6,
+   "pop": 196,
+   "wins": 218,
+   "avg_neurons": 30.1378,
+   "avg_max_neurons_bp": 55.2296,
+   "avg_learn_rate": 0.6876,
+   "avg_pattern_context": 2.051,
+   "avg_generalizer": 0.7623,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 58.23
+  },
+  {
+   "gen": 7,
+   "pop": 200,
+   "wins": 205,
+   "avg_neurons": 29.435,
+   "avg_max_neurons_bp": 54.205,
+   "avg_learn_rate": 0.6759,
+   "avg_pattern_context": 2.11,
+   "avg_generalizer": 0.8066,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 58.16
+  },
+  {
+   "gen": 8,
+   "pop": 200,
+   "wins": 227,
+   "avg_neurons": 28.645,
+   "avg_max_neurons_bp": 51.755,
+   "avg_learn_rate": 0.6796,
+   "avg_pattern_context": 2.16,
+   "avg_generalizer": 0.8261,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 59.34
+  },
+  {
+   "gen": 9,
+   "pop": 200,
+   "wins": 240,
+   "avg_neurons": 28.445,
+   "avg_max_neurons_bp": 50.69,
+   "avg_learn_rate": 0.7059,
+   "avg_pattern_context": 2.21,
+   "avg_generalizer": 0.8718,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 58.64
+  },
+  {
+   "gen": 10,
+   "pop": 200,
+   "wins": 242,
+   "avg_neurons": 28.24,
+   "avg_max_neurons_bp": 50.17,
+   "avg_learn_rate": 0.708,
+   "avg_pattern_context": 2.3,
+   "avg_generalizer": 0.8682,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 59.58
+  },
+  {
+   "gen": 11,
+   "pop": 200,
+   "wins": 237,
+   "avg_neurons": 28.17,
+   "avg_max_neurons_bp": 48.23,
+   "avg_learn_rate": 0.696,
+   "avg_pattern_context": 2.36,
+   "avg_generalizer": 0.8633,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 58.84
+  },
+  {
+   "gen": 12,
+   "pop": 200,
+   "wins": 234,
+   "avg_neurons": 28.175,
+   "avg_max_neurons_bp": 48.75,
+   "avg_learn_rate": 0.6969,
+   "avg_pattern_context": 2.435,
+   "avg_generalizer": 0.8862,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 58.54
+  },
+  {
+   "gen": 13,
+   "pop": 194,
+   "wins": 225,
+   "avg_neurons": 29.2216,
+   "avg_max_neurons_bp": 48.9948,
+   "avg_learn_rate": 0.7079,
+   "avg_pattern_context": 2.5979,
+   "avg_generalizer": 0.8785,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 60.31
+  },
+  {
+   "gen": 14,
+   "pop": 200,
+   "wins": 241,
+   "avg_neurons": 29.79,
+   "avg_max_neurons_bp": 47.74,
+   "avg_learn_rate": 0.7128,
+   "avg_pattern_context": 2.69,
+   "avg_generalizer": 0.8734,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 61.36
+  },
+  {
+   "gen": 15,
+   "pop": 198,
+   "wins": 240,
+   "avg_neurons": 30.3687,
+   "avg_max_neurons_bp": 49.3434,
+   "avg_learn_rate": 0.7185,
+   "avg_pattern_context": 2.7677,
+   "avg_generalizer": 0.8885,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 60.6
+  },
+  {
+   "gen": 16,
+   "pop": 200,
+   "wins": 238,
+   "avg_neurons": 30.635,
+   "avg_max_neurons_bp": 48.175,
+   "avg_learn_rate": 0.73,
+   "avg_pattern_context": 2.955,
+   "avg_generalizer": 0.9114,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 60.99
+  },
+  {
+   "gen": 17,
+   "pop": 199,
+   "wins": 247,
+   "avg_neurons": 30.8392,
+   "avg_max_neurons_bp": 48.2211,
+   "avg_learn_rate": 0.7378,
+   "avg_pattern_context": 2.9698,
+   "avg_generalizer": 0.9129,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 61.24
+  },
+  {
+   "gen": 18,
+   "pop": 200,
+   "wins": 244,
+   "avg_neurons": 30.925,
+   "avg_max_neurons_bp": 47.5,
+   "avg_learn_rate": 0.751,
+   "avg_pattern_context": 2.975,
+   "avg_generalizer": 0.8953,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 61.41
+  },
+  {
+   "gen": 19,
+   "pop": 200,
+   "wins": 246,
+   "avg_neurons": 30.475,
+   "avg_max_neurons_bp": 45.985,
+   "avg_learn_rate": 0.7622,
+   "avg_pattern_context": 3.07,
+   "avg_generalizer": 0.8787,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 61.63
+  },
+  {
+   "gen": 20,
+   "pop": 200,
+   "wins": 258,
+   "avg_neurons": 29.655,
+   "avg_max_neurons_bp": 44.845,
+   "avg_learn_rate": 0.7608,
+   "avg_pattern_context": 3.14,
+   "avg_generalizer": 0.8811,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 61.34
+  },
+  {
+   "gen": 21,
+   "pop": 200,
+   "wins": 258,
+   "avg_neurons": 30.165,
+   "avg_max_neurons_bp": 44.535,
+   "avg_learn_rate": 0.7778,
+   "avg_pattern_context": 3.28,
+   "avg_generalizer": 0.8926,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 62.67
+  },
+  {
+   "gen": 22,
+   "pop": 200,
+   "wins": 253,
+   "avg_neurons": 31.07,
+   "avg_max_neurons_bp": 43.885,
+   "avg_learn_rate": 0.7778,
+   "avg_pattern_context": 3.31,
+   "avg_generalizer": 0.8957,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 63.51
+  },
+  {
+   "gen": 23,
+   "pop": 200,
+   "wins": 251,
+   "avg_neurons": 30.62,
+   "avg_max_neurons_bp": 43.255,
+   "avg_learn_rate": 0.7831,
+   "avg_pattern_context": 3.345,
+   "avg_generalizer": 0.8881,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 63.94
+  },
+  {
+   "gen": 24,
+   "pop": 200,
+   "wins": 259,
+   "avg_neurons": 30.36,
+   "avg_max_neurons_bp": 43.385,
+   "avg_learn_rate": 0.7917,
+   "avg_pattern_context": 3.3,
+   "avg_generalizer": 0.9089,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 64.77
+  },
+  {
+   "gen": 25,
+   "pop": 200,
+   "wins": 267,
+   "avg_neurons": 30.26,
+   "avg_max_neurons_bp": 43.075,
+   "avg_learn_rate": 0.824,
+   "avg_pattern_context": 3.28,
+   "avg_generalizer": 0.9199,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 65.12
+  },
+  {
+   "gen": 26,
+   "pop": 200,
+   "wins": 257,
+   "avg_neurons": 29.53,
+   "avg_max_neurons_bp": 41.785,
+   "avg_learn_rate": 0.8145,
+   "avg_pattern_context": 3.36,
+   "avg_generalizer": 0.9197,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 64.54
+  },
+  {
+   "gen": 27,
+   "pop": 200,
+   "wins": 259,
+   "avg_neurons": 29.33,
+   "avg_max_neurons_bp": 41.25,
+   "avg_learn_rate": 0.8062,
+   "avg_pattern_context": 3.465,
+   "avg_generalizer": 0.9102,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 63.83
+  },
+  {
+   "gen": 28,
+   "pop": 200,
+   "wins": 250,
+   "avg_neurons": 29.12,
+   "avg_max_neurons_bp": 39.525,
+   "avg_learn_rate": 0.8061,
+   "avg_pattern_context": 3.475,
+   "avg_generalizer": 0.8779,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 64.0
+  },
+  {
+   "gen": 29,
+   "pop": 200,
+   "wins": 237,
+   "avg_neurons": 28.63,
+   "avg_max_neurons_bp": 38.17,
+   "avg_learn_rate": 0.8104,
+   "avg_pattern_context": 3.53,
+   "avg_generalizer": 0.8833,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 63.74
+  },
+  {
+   "gen": 30,
+   "pop": 200,
+   "wins": 242,
+   "avg_neurons": 28.37,
+   "avg_max_neurons_bp": 37.43,
+   "avg_learn_rate": 0.8227,
+   "avg_pattern_context": 3.615,
+   "avg_generalizer": 0.8894,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 64.25
+  },
+  {
+   "gen": 31,
+   "pop": 200,
+   "wins": 266,
+   "avg_neurons": 28.465,
+   "avg_max_neurons_bp": 37.195,
+   "avg_learn_rate": 0.8263,
+   "avg_pattern_context": 3.685,
+   "avg_generalizer": 0.8895,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 65.5
+  },
+  {
+   "gen": 32,
+   "pop": 200,
+   "wins": 252,
+   "avg_neurons": 28.12,
+   "avg_max_neurons_bp": 36.42,
+   "avg_learn_rate": 0.8224,
+   "avg_pattern_context": 3.725,
+   "avg_generalizer": 0.8703,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 66.63
+  },
+  {
+   "gen": 33,
+   "pop": 200,
+   "wins": 245,
+   "avg_neurons": 27.495,
+   "avg_max_neurons_bp": 35.435,
+   "avg_learn_rate": 0.8146,
+   "avg_pattern_context": 3.755,
+   "avg_generalizer": 0.8839,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 67.8
+  },
+  {
+   "gen": 34,
+   "pop": 200,
+   "wins": 252,
+   "avg_neurons": 27.53,
+   "avg_max_neurons_bp": 35.825,
+   "avg_learn_rate": 0.8225,
+   "avg_pattern_context": 3.785,
+   "avg_generalizer": 0.8789,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 66.5
+  },
+  {
+   "gen": 35,
+   "pop": 200,
+   "wins": 244,
+   "avg_neurons": 27.5,
+   "avg_max_neurons_bp": 35.805,
+   "avg_learn_rate": 0.8238,
+   "avg_pattern_context": 3.815,
+   "avg_generalizer": 0.8687,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 66.87
+  },
+  {
+   "gen": 36,
+   "pop": 200,
+   "wins": 256,
+   "avg_neurons": 27.42,
+   "avg_max_neurons_bp": 35.615,
+   "avg_learn_rate": 0.8131,
+   "avg_pattern_context": 3.875,
+   "avg_generalizer": 0.8677,
+   "culture_words": 6,
+   "culture_procedures": 15,
+   "avg_energy": 67.56
+  }
+ ]
+}

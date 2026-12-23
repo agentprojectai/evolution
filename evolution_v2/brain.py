@@ -31,6 +31,10 @@ OPS = [
     "sum", "len", "max", "min", "first", "last", "count_pos", "count_even",
     # int -> int
     "double", "inc", "sq", "neg", "abs_int",
+    # str -> str/list/int, dict -> list/int, list[str] -> list[str]/str
+    "split_words", "upper", "lower", "word_count", "count_vowels",
+    "chars", "reverse_str", "map_len", "map_first", "join_space",
+    "keys", "values", "values_sum", "keys_count",
 ]
 BASE_NEURONS = 8
 
@@ -45,7 +49,22 @@ def execute_ops(ops: List[str], x) -> Tuple[object, int, bool]:
     for op in ops:
         steps += 1
         try:
-            if isinstance(v, list):
+            if isinstance(v, dict):
+                if op == "keys": v = list(v.keys())
+                elif op == "values": v = list(v.values())
+                elif op == "values_sum": v = sum(v.values())
+                elif op == "keys_count": v = len(v)
+                else: return None, steps, False
+            elif isinstance(v, str):
+                if op == "split_words": v = v.split()
+                elif op == "upper": v = v.upper()
+                elif op == "lower": v = v.lower()
+                elif op == "word_count": v = len(v.split())
+                elif op == "count_vowels": v = sum(1 for c in v if c in "aeiouAEIOU")
+                elif op == "chars": v = list(v)
+                elif op == "reverse_str": v = v[::-1]
+                else: return None, steps, False
+            elif isinstance(v, list):
                 if op == "filter_pos": v = [t for t in v if t > 0]
                 elif op == "filter_even": v = [t for t in v if t % 2 == 0]
                 elif op == "map_sq": v = [t * t for t in v]
@@ -53,6 +72,11 @@ def execute_ops(ops: List[str], x) -> Tuple[object, int, bool]:
                 elif op == "map_double": v = [2 * t for t in v]
                 elif op == "map_add1": v = [t + 1 for t in v]
                 elif op == "reverse": v = list(reversed(v))
+                elif op == "map_len": v = [len(t) for t in v]
+                elif op == "map_first": v = [(t[0] if isinstance(t, str) and t else "") for t in v]
+                elif op == "join_space": v = " ".join(str(t) for t in v)
+                elif op == "upper": v = [(t.upper() if isinstance(t, str) else t) for t in v]
+                elif op == "lower": v = [(t.lower() if isinstance(t, str) else t) for t in v]
                 elif op == "sum": v = sum(v)
                 elif op == "len": v = len(v)
                 elif op == "max": v = max(v) if v else 0
@@ -270,6 +294,9 @@ class Brain:
             elif isinstance(got, list) and isinstance(expected, list) and expected:
                 hit = sum(1 for a, b in zip(got, expected) if a == b)
                 total += 0.5 * hit / max(len(got), len(expected), 1)
+            elif isinstance(got, str) and isinstance(expected, str) and expected:
+                hit = sum(1 for a, b in zip(got, expected) if a == b)
+                total += 0.5 * hit / max(len(got), len(expected), 1)
         return total / max(1, len(examples))
 
     def _store_procedure(self, name: str, ops: List[str]) -> bool:
@@ -294,7 +321,7 @@ class Brain:
             return False
         return self._store_procedure(name, list(ops))
 
-    def learn_procedure(self, name: str, examples) -> bool:
+    def learn_procedure(self, name: str, examples, seed_ops=None) -> bool:
         """Learn a procedure by lifetime practice: trial candidates are
         scored on the given examples and mutated (the explore gene sizes
         the practice budget). Only a perfect-on-examples program is kept.
@@ -308,12 +335,73 @@ class Brain:
         gens = int(8 + 10 * explore)
         rng = self.rng
 
-        def rand_prog():
-            return [rng.choice(OPS) for _ in range(rng.randint(1, max_steps))]
+        # --- typed practice: only operations applicable to the current
+        # value type are tried (tool-use wiring in the brain plan), and all
+        # typed two-step combinations are enumerated before random search.
+        TRANS = {
+            "list_int": {"filter_pos": "list_int", "filter_even": "list_int",
+                         "map_sq": "list_int", "map_abs": "list_int",
+                         "map_double": "list_int", "map_add1": "list_int",
+                         "reverse": "list_int", "sum": "int", "len": "int",
+                         "max": "int", "min": "int", "first": "int",
+                         "last": "int", "count_pos": "int", "count_even": "int"},
+            "list_str": {"upper": "list_str", "lower": "list_str",
+                         "map_first": "list_str", "reverse": "list_str",
+                         "map_len": "list_int", "join_space": "str",
+                         "len": "int", "first": "str", "chars": "list_str"},
+            "str": {"split_words": "list_str", "upper": "str", "lower": "str",
+                    "reverse_str": "str", "word_count": "int",
+                    "count_vowels": "int", "chars": "list_str"},
+            "dict": {"keys": "list_str", "values": "list_int",
+                     "values_sum": "int", "keys_count": "int"},
+            "int": {"double": "int", "inc": "int", "sq": "int",
+                    "neg": "int", "abs_int": "int"},
+        }
 
-        pop = [[op] for op in OPS]  # try every single operation first
+        def start_type():
+            for x, _e in examples:
+                if isinstance(x, dict):
+                    return "dict"
+                if isinstance(x, str):
+                    return "str"
+                if isinstance(x, int):
+                    return "int"
+                if isinstance(x, list) and x:
+                    return "list_str" if isinstance(x[0], str) else "list_int"
+            return "list_int"
+
+        s0 = start_type()
+
+        def rand_prog():
+            prog, state = [], s0
+            for _ in range(rng.randint(1, max_steps)):
+                opts = TRANS.get(state, {})
+                if not opts:
+                    break
+                op = rng.choice(list(opts))
+                prog.append(op)
+                state = opts[op]
+            return prog or [rng.choice(OPS)]
+
+        typed_pairs = [[o1, o2] for o1, st in TRANS[s0].items()
+                       for o2 in TRANS.get(st, {})]
+        pop = [[op] for op in OPS] + typed_pairs  # singles, then all typed pairs
+        if seed_ops:  # bug-fix start: the broken program + one-change neighbours
+            seed = list(seed_ops)[:max_steps]
+            variants = [seed]
+            for _ in range(14):
+                var = list(seed); r = rng.random()
+                if r < 0.4 and var:
+                    var[rng.randrange(len(var))] = rng.choice(OPS)
+                elif r < 0.7 and len(var) < max_steps:
+                    var.insert(rng.randrange(len(var) + 1), rng.choice(OPS))
+                elif len(var) > 1:
+                    var.pop(rng.randrange(len(var)))
+                variants.append(var)
+            pop = variants + pop
         while len(pop) < pop_n:
             pop.append(rand_prog())
+        pop = pop[:max(pop_n, 220)]
         best, best_score = None, -1.0
         for _g in range(gens):
             scored = []
@@ -345,9 +433,46 @@ class Brain:
                     else:
                         parent = rand_prog()
                 pop.append(parent)
+        if best_score < 1.0 and max_steps >= 3:
+            # Phase B: systematic typed triples ending in the expected type.
+            # Compositional practice: try (op1, op2, finishing-op) in order,
+            # billed per evaluation like all practice. Early-exits on a hit.
+            def expected_type():
+                for _x, e in examples:
+                    if isinstance(e, dict):
+                        return "dict"
+                    if isinstance(e, str):
+                        return "str"
+                    if isinstance(e, list) and e:
+                        return "list_str" if isinstance(e[0], str) else "list_int"
+                    if isinstance(e, int):
+                        return "int"
+                return "int"
+            want = expected_type()
+            for o1, st1 in TRANS[s0].items():
+                for o2, st2 in TRANS.get(st1, {}).items():
+                    for o3, st3 in TRANS.get(st2, {}).items():
+                        if st3 != want:
+                            continue
+                        prog = [o1, o2, o3]
+                        sc = self._score_ops(prog, examples)
+                        self.activations += len(examples)
+                        self.season_activations += len(examples)
+                        if sc > best_score:
+                            best_score, best = sc, prog
+                        if sc >= 1.0:
+                            return self._store_procedure(name, prog)
         if best is not None and best_score >= 1.0:
             return self._store_procedure(name, best)
         return False
+
+    def repair_procedure(self, name: str, broken_ops, examples) -> bool:
+        """Bug-fix: start from a broken procedure (one-change neighbours are
+        practised first), keep only a program perfect on the examples. This
+        is the read-error → try → fix loop, in miniature."""
+        if name in self.procedures and self._score_ops(self.procedures[name], examples) >= 1.0:
+            return True
+        return self.learn_procedure(name, examples, seed_ops=list(broken_ops))
 
     def execute_procedure(self, name: str, x):
         ops = self.procedures.get(name)

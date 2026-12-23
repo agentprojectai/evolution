@@ -47,8 +47,58 @@ _EXAMPLE_INPUTS = [[], [5], [1, 2, 3, 4], [-3, -1, 0, 2, 7], [4, 4, 4],
 
 
 def task_examples(name: str):
-    ref = PROCEDURE_TASKS[name]
-    return [(list(xs), ref(list(xs))) for xs in _EXAMPLE_INPUTS[:4]]
+    ref, ex_inputs, _tests = get_task(name)
+    return [(copy.deepcopy(x), ref(copy.deepcopy(x))) for x in ex_inputs]
+
+# Harder tool tasks beyond integer lists: text and dict jobs, still just
+# learned sequences of the same tool operations. Examples are practice
+# material; reward needs a fresh test input from the tests pool.
+HARD_TASKS = {
+    "word_count": {"ref": lambda s: len(str(s).split()),
+                   "examples": ["hello world", "one", "", "a b c d"],
+                   "tests": ["fresh unseen words here", "solo", "x y"]},
+    "count_vowels": {"ref": lambda s: sum(1 for c in str(s) if c in "aeiouAEIOU"),
+                     "examples": ["hello", "sky", "aeiou", "rhythm"],
+                     "tests": ["education", "xyz", "queueing"]},
+    "shout": {"ref": lambda s: str(s).upper(),
+              "examples": ["hi there", "Go home", "mixED Case"],
+              "tests": ["brand new sentence", "quiet"]},
+    "initials": {"ref": lambda s: [w[0] for w in str(s).split() if w],
+                 "examples": ["red fox runs", "one two", ""],
+                 "tests": ["green blue yellow", "solo"]},
+    "longest_word": {"ref": lambda s: max([len(w) for w in str(s).split()], default=0),
+                     "examples": ["a bb ccc", "hello world", "x", "enormous tiny cat"],
+                     "tests": ["tiny enormous cat", "short"]},
+    "total_values": {"ref": lambda d: sum(dict(d).values()),
+                     "examples": [{"a": 1, "b": 2}, {"x": 5}, {}, {"k": 3, "m": 4}],
+                     "tests": [{"new": 10, "job": 7}, {"only": 1}]},
+    "key_count": {"ref": lambda d: len(dict(d)),
+                  "examples": [{"a": 1, "b": 2}, {"x": 5}, {}],
+                  "tests": [{"n1": 0, "n2": 0, "n3": 0}]},
+}
+
+# Broken artifacts presented in bug-fix episodes (starting points with a bug,
+# like code a user hands the agent). Fixing them is lifetime practice seeded
+# from the broken program — see Brain.repair_procedure.
+BROKEN_PROCEDURES = {
+    "positive_sum": ["sum"],
+    "sum_squares": ["map_sq"],
+    "count_even": ["filter_even"],
+    "double_positive": ["filter_pos", "sum"],
+    "word_count": ["split_words"],
+    "total_values": ["values"],
+    "initials": ["split_words", "map_len"],
+    "longest_word": ["split_words"],
+}
+
+
+def get_task(name):
+    """(reference, example_inputs, held-out test_inputs) for any task bank."""
+    if name in PROCEDURE_TASKS:
+        return PROCEDURE_TASKS[name], _EXAMPLE_INPUTS[:4], _EXAMPLE_INPUTS[4:]
+    spec = HARD_TASKS[name]
+    return spec["ref"], spec["examples"], spec["tests"]
+
 
 
 def make_pattern_episode(rng: random.Random):
@@ -162,7 +212,7 @@ class WorldV2:
         for name, e in pro:
             if gotp >= max_procs:
                 break
-            if name in PROCEDURE_TASKS and self.rng.random() < float(bp["social"]):
+            if (name in PROCEDURE_TASKS or name in HARD_TASKS) and self.rng.random() < float(bp["social"]):
                 if brain.learn_procedure_from_demo(name, e["ops"], task_examples(name)):
                     gotp += 1
 
@@ -220,15 +270,42 @@ class WorldV2:
             self._charge(sender, 1)
             self._charge(receiver, 1)
 
-        # 4) procedure (tool-program) episodes: execute or practise
+        # 4) procedure episodes: execute/practise tool programs, plus
+        #    bug-fix episodes (repair a broken artifact from examples)
         for a in alive:
             if a["energy"] < 40 or rng.random() > 0.35:
                 continue
             brain: Brain = a["brain"]
-            name = rng.choice(sorted(PROCEDURE_TASKS))
-            examples = task_examples(name)
-            test_x = [rng.randint(-9, 9) for _ in range(rng.randint(1, 7))]
-            expected = PROCEDURE_TASKS[name](list(test_x))
+            a["wins"] = a.get("wins", 0)
+            if rng.random() < 0.30:
+                # --- bug-fix episode ---
+                name = rng.choice(sorted(BROKEN_PROCEDURES))
+                ref, ex_inputs, test_pool = get_task(name)
+                examples = [(copy.deepcopy(x), ref(copy.deepcopy(x))) for x in ex_inputs]
+                test_x = copy.deepcopy(rng.choice(test_pool))
+                expected = ref(copy.deepcopy(test_x))
+                before = brain.activations
+                if brain.repair_procedure(name, BROKEN_PROCEDURES[name], examples):
+                    self._charge(a, max(0, brain.activations - before))
+                    v, steps, ok = brain.execute_procedure(name, test_x)
+                    self._charge(a, steps)
+                    if ok and v == expected:
+                        a["energy"] += 14.0; a["wins"] += 1; wins += 1
+                else:
+                    self._charge(a, max(0, brain.activations - before))
+                continue
+            # --- normal execute/practise episode (list bank or hard bank) ---
+            if rng.random() < 0.25:
+                name = rng.choice(sorted(HARD_TASKS))
+            else:
+                name = rng.choice(sorted(PROCEDURE_TASKS))
+            ref, ex_inputs, test_pool = get_task(name)
+            examples = [(copy.deepcopy(x), ref(copy.deepcopy(x))) for x in ex_inputs]
+            if name in PROCEDURE_TASKS:
+                test_x = [rng.randint(-9, 9) for _ in range(rng.randint(1, 7))]
+            else:
+                test_x = copy.deepcopy(rng.choice(test_pool))
+            expected = ref(copy.deepcopy(test_x))
             known = name in brain.procedures
             if not known and rng.random() < float(a["blueprint"]["social"]):
                 e = self.culture["procedures"].get(name)
@@ -238,9 +315,7 @@ class WorldV2:
                 v, steps, ok = brain.execute_procedure(name, test_x)
                 self._charge(a, steps)
                 if ok and v == expected:
-                    a["energy"] += 14.0
-                    a["wins"] += 1
-                    wins += 1
+                    a["energy"] += 14.0; a["wins"] += 1; wins += 1
             else:
                 before = brain.activations
                 if brain.learn_procedure(name, examples):
@@ -248,9 +323,7 @@ class WorldV2:
                     v, steps, ok = brain.execute_procedure(name, test_x)
                     self._charge(a, steps)
                     if ok and v == expected:
-                        a["energy"] += 14.0
-                        a["wins"] += 1
-                        wins += 1
+                        a["energy"] += 14.0; a["wins"] += 1; wins += 1
                 else:
                     self._charge(a, max(0, brain.activations - before))
 

@@ -51,4 +51,10 @@ button{background:#1d2a3f;color:var(--txt);border:1px solid var(--line);
 button:hover{border-color:var(--accent)}
 [hidden]{display:none!important}
 
+canvas#v2Chart{
+  width:100%;height:auto;display:block;border-radius:12px;margin-top:12px;
+  background:#0b0f16;border:1px solid var(--line);
+}
+#v2Card .bigstat .num{font-size:28px}
+
 footer{color:var(--dim);font-size:13px;padding:8px 2px 28px}

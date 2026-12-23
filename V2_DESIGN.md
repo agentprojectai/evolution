@@ -113,6 +113,21 @@ doesn't help in the sandbox, it isn't kept.
 
 If a gate fails, fix that layer's representation — do not add new layers.
 
+## Completion status (foundation gates implemented)
+
+Gates 0–5 are implemented and tested (`tests/test_v2.py`,
+`tests/test_v2_hard.py`): newborn blueprints know nothing; lifetime learning
+wires in patterns (with numeric generalisation), invented language, and
+tool procedures including **text/dict jobs** and **bug-repair** (seeded from
+a broken artifact, kept only when perfect on examples); culture transfers
+both; the frozen phone runtime is standalone and cross-checked op-for-op
+against the brain; shard+merge preserves population and culture. The
+**held-out benchmark** (`evolution_v2/benchmark.py`) scores frozen models
+on inputs never used as practice examples, and `try_new_family` measures
+learning a wholly unseen composition family from practice alone. v2 runs
+on the **same webpage** as v1: the aggregator/local runner publish
+`docs/v2_data.json`, polled by the existing dashboard.
+
 ## Repository map (v2)
 
 ```
@@ -125,7 +140,7 @@ evolution_v2/
 scripts/run_v2_local.py   run/export locally
 scripts/run_v2_shard.py   one VM island (silent block)
 scripts/merge_v2_shards.py pure-reduction aggregator
-.github/workflows/evolution-v2.yml  20 parallel VMs, manual/push (no cron yet)
+.github/workflows/evolution-v2.yml  20 parallel VMs, hourly cron (37 * * * *)
 v2_world/       v2 saved world (written by local runs + aggregator)
 tests/test_v2.py  layer-by-layer gate tests
 ```

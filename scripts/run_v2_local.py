@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from evolution_v2.sandbox import WorldV2
 from evolution_v2.phone import PhoneBrain
+from evolution_v2.report import write_v2_snapshot
 
 
 def main():
@@ -22,6 +23,8 @@ def main():
     ap.add_argument("--state", default="v2_world/state.json")
     ap.add_argument("--reset", action="store_true")
     ap.add_argument("--export", default="")
+    ap.add_argument("--publish-docs", action="store_true", help="also write docs/v2_data.json for the website")
+    ap.add_argument("--docs", default="docs/v2_data.json")
     args = ap.parse_args()
 
     cfg = {"seed": args.seed, "initial_population": args.population,
@@ -48,6 +51,14 @@ def main():
     with open(args.state, "w") as fh:
         json.dump(world.to_state(), fh)
     print(f"Saved gen {world.generation} pop={len(world.agents)} -> {args.state}")
+    if args.publish_docs:
+        data = write_v2_snapshot(world, args.docs)
+        ph = data.get("phone") or {}
+        bm = ph.get("benchmark") or {}
+        print(f"Published {args.docs}: gen {data['generation']} pop {data['pop']} "
+              f"culture {data['summary']['culture_words']} words / "
+              f"{data['summary']['culture_procedures']} procedures; phone "
+              f"{ph.get('size_bytes')}B held-out {bm.get('tasks_passed')}/{bm.get('tasks_total')} tasks")
 
     if args.export:
         best = world.best_agent()
@@ -59,9 +70,14 @@ def main():
             json.dump(frozen, fh)
         phone = PhoneBrain(frozen)
         print(f"Frozen agent #{best['id']} -> {args.export}  {phone.info()}")
+        demo_inputs = {"word_count": "fresh unseen words here",
+                       "count_vowels": "education", "shout": "quiet now",
+                       "initials": "green blue", "longest_word": "tiny enormous cat",
+                       "total_values": {"new": 10, "job": 7}, "key_count": {"a": 1, "b": 2}}
         for name in sorted(phone.procedures)[:3]:
-            v, steps, ok = phone.run_procedure(name, [3, -1, 4, 0, 2])
-            print(f"  phone demo {name}([3,-1,4,0,2]) = {v} (steps={steps}, ok={ok})")
+            x = demo_inputs.get(name, [3, -1, 4, 0, 2])
+            v, steps, ok = phone.run_procedure(name, x)
+            print(f"  phone demo {name}({x!r}) = {v} (steps={steps}, ok={ok})")
 
 
 if __name__ == "__main__":

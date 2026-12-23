@@ -12,8 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from evolution_v2.blueprint import crossover, mutate
 from evolution_v2.brain import Brain
-from evolution_v2.sandbox import WorldV2, merge_cultures, task_examples, PROCEDURE_TASKS
+from evolution_v2.sandbox import WorldV2, merge_cultures, task_examples, PROCEDURE_TASKS, HARD_TASKS
 from evolution_v2.phone import PhoneBrain
+from evolution_v2.report import write_v2_snapshot
 
 
 def main():
@@ -71,7 +72,7 @@ def main():
             brain.associate_signal(tuple(e["signal"]), meaning)
         pro = list(culture["procedures"].items()); rng.shuffle(pro)
         for name, e in pro[:1]:
-            if name in PROCEDURE_TASKS:
+            if name in PROCEDURE_TASKS or name in HARD_TASKS:
                 brain.learn_procedure_from_demo(name, e["ops"], task_examples(name))
         agents.append({"id": next_id, "lineage": p1.get("lineage", p1["id"]),
                        "parent_id": p1["id"], "energy": 45.0, "age": 0,
@@ -101,6 +102,22 @@ def main():
     print(f"Merged {len(files)} shards -> gen {generation} pop={len(world.agents)} "
           f"culture_words={len(culture['lexicon'])} culture_procs={len(culture['procedures'])}")
     print(f"Best frozen phone model: {info} -> {phone_path}")
+    # publish the website snapshot on the SAME page (docs/v2_data.json)
+    try:
+        state_dir = os.path.dirname(os.path.abspath(args.state))
+        root = (os.path.dirname(state_dir) if os.path.basename(state_dir) == "v2_world"
+                else state_dir)
+        docs_path = os.path.join(root, "docs", "v2_data.json")
+        data = write_v2_snapshot(world, docs_path)
+        bm = (data.get("phone") or {}).get("benchmark") or {}
+        print(f"Published {docs_path}: held-out {bm.get('tasks_passed')}/{bm.get('tasks_total')} tasks")
+    except Exception as e:
+        print(f"v2 docs publish skipped: {e}")
+    summary_path = os.path.join(os.path.dirname(args.state) or ".", "summary.md")
+    with open(summary_path, "w") as fh:
+        fh.write(f"# Evolution v2 world — generation {generation}\n\n")
+        fh.write(f"- pop: {len(world.agents)}\n- culture words: {len(culture['lexicon'])}\n")
+        fh.write(f"- culture procedures: {len(culture['procedures'])}\n- phone model: {info}\n")
 
 
 if __name__ == "__main__":
